@@ -407,6 +407,7 @@ def render_sidebar() -> tuple:
             "Flow Analyze": "Scan flows for errors (broken refs, dead ends) and best-practice suggestions (UX, reliability, structure).",
             "Flow Check": "Compare flows across regions/accounts. Quick hash comparison, detailed diffs, or full inventory with CSV/JSON export.",
             "Flow Map": "Build or refresh a local cache of all flows in the instance. Generates an HTML attribute reference, scenario template, and JSON map.",
+            "Flow Charts": "Convert cached flows to HTML and PDF diagrams. Select flows and download as ZIP.",
             "Flow Replay": "Reconstruct and visualize a contact's flow path from CloudWatch logs. Interactive diagram with full-screen + PDF export.",
             "Log Insights": "Query CloudWatch Logs Insights against Connect log groups. Run saved queries, export to Excel with variable substitution.",
         }
@@ -425,8 +426,9 @@ def render_sidebar() -> tuple:
                 "Flow Analyze": "🔬  Flow Analyze",
                 "Flow Check": "↔️  Flow Check",
                 "Flow Map": "🗺️  Flow Map",
+                "Flow Charts": "📊  Flow Charts",
                 "Flow Replay": "🎬  Flow Replay",
-                "Log Insights": "📊  Log Insights",
+                "Log Insights": "📈  Log Insights",
             }.get(x, x),
         )
 
@@ -435,7 +437,7 @@ def render_sidebar() -> tuple:
             st.info(menu_tooltips[page], icon="ℹ️")
 
 
-    return active_name, active_meta, page.strip().lstrip("🔑🔎🔍↔️⚡🔬🗺️🎬📊 ")
+    return active_name, active_meta, page.strip().lstrip("🔑🔎🔍↔️⚡🔬🗺️📊🎬📈 ")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1949,6 +1951,168 @@ def page_flow_map(active_name: str, active_meta: dict):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# Page: Flow Charts
+# ══════════════════════════════════════════════════════════════════════════════
+
+def page_flow_charts(active_name: str, active_meta: dict):
+    st.header("📊 Flow Charts")
+    st.caption(
+        "Convert cached flows to HTML and PDF diagrams. Select flows, generate charts, and download as a ZIP file."
+    )
+
+    if not active_name:
+        st.warning("Select or add a profile in the sidebar first.")
+        return
+
+    instance_id = active_meta.get("instance_id", "")
+    if not instance_id:
+        st.warning("No instance ID on this profile.")
+        return
+
+    # ── Load cached flows ──────────────────────────────────────────────────────
+    cache_dir = Path.home() / ".connecttools" / "flows" / instance_id
+    if not cache_dir.exists():
+        st.warning("No flow cache found. Build the flow map first from the **🗺️ Flow Map** page.")
+        return
+
+    flows_data = []
+    for flow_file in sorted(cache_dir.glob("*.json")):
+        try:
+            with open(flow_file, "r") as f:
+                flow_json = json.load(f)
+                metadata = flow_json.get("metadata", {})
+                flows_data.append({
+                    "file": flow_file,
+                    "name": metadata.get("name", flow_file.stem),
+                    "type": metadata.get("type", "CONTACT_FLOW"),
+                    "data": flow_json,
+                })
+        except (json.JSONDecodeError, KeyError):
+            pass
+
+    if not flows_data:
+        st.info("No flows in cache. Build the flow map first.")
+        return
+
+    st.markdown(f"**{len(flows_data)} flow(s) available**")
+
+    # ── Flow selection ─────────────────────────────────────────────────────────
+    col1, col2, col3 = st.columns([1, 1, 2])
+    with col1:
+        if st.button("✓ Select All"):
+            st.session_state["selected_flows"] = {f["name"]: True for f in flows_data}
+            st.rerun()
+    with col2:
+        if st.button("✗ Clear All"):
+            st.session_state["selected_flows"] = {f["name"]: False for f in flows_data}
+            st.rerun()
+
+    # Initialize selected flows
+    if "selected_flows" not in st.session_state:
+        st.session_state["selected_flows"] = {f["name"]: False for f in flows_data}
+
+    # Display flow selection checkboxes
+    st.markdown("### Select Flows")
+    for flow_info in flows_data:
+        flow_name = flow_info["name"]
+        flow_type = flow_info["type"]
+        checked = st.session_state["selected_flows"].get(flow_name, False)
+        st.session_state["selected_flows"][flow_name] = st.checkbox(
+            f"{flow_name} ({flow_type})",
+            value=checked,
+            key=f"flow_check_{flow_name}"
+        )
+
+    # ── Generate button ────────────────────────────────────────────────────────
+    selected_names = [name for name, checked in st.session_state["selected_flows"].items() if checked]
+    generate_btn = st.button(
+        f"📊 Generate Charts ({len(selected_names)} selected)",
+        type="primary",
+        use_container_width=True,
+        disabled=len(selected_names) == 0
+    )
+
+    if generate_btn and selected_names:
+        # Import flow_to_chart functions
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent.parent / "toolbox"))
+        import flow_to_chart as ftc
+
+        with st.status("Generating charts…", expanded=True) as status:
+            try:
+                import io
+                import zipfile
+                import tempfile
+
+                # Create temporary directory for outputs
+                temp_dir = Path(tempfile.mkdtemp())
+                zip_buffer = io.BytesIO()
+
+                with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for flow_info in flows_data:
+                        flow_name = flow_info["name"]
+                        if flow_name not in selected_names:
+                            continue
+
+                        st.write(f"Processing **{flow_name}**…")
+
+                        try:
+                            # Get flow content
+                            flow_content = flow_info["data"].get("content", {})
+                            if not flow_content:
+                                st.warning(f"  ⚠️ No content for {flow_name}")
+                                continue
+
+                            # Build graph
+                            nodes, edges, start_id = ftc.build_graph(flow_content)
+
+                            # Generate HTML
+                            html_content = ftc.to_html(nodes, edges, start_id, flow_name)
+
+                            # Add HTML to ZIP
+                            html_filename = f"{flow_name}.html"
+                            zf.writestr(html_filename, html_content)
+                            st.caption(f"  ✓ HTML: {html_filename}")
+
+                            # Generate PDF from HTML
+                            try:
+                                from weasyprint import HTML, CSS
+                                import io as io2
+
+                                pdf_bytes = HTML(string=html_content).write_pdf()
+                                pdf_filename = f"{flow_name}.pdf"
+                                zf.writestr(pdf_filename, pdf_bytes)
+                                st.caption(f"  ✓ PDF: {pdf_filename}")
+                            except ImportError:
+                                st.warning(f"  ⚠️ weasyprint not installed; PDF skipped")
+                            except Exception as e:
+                                st.warning(f"  ⚠️ PDF generation failed: {str(e)}")
+
+                        except Exception as e:
+                            st.error(f"  ❌ Error processing {flow_name}: {str(e)}")
+                            continue
+
+                status.update(label="✓ Charts generated", state="complete")
+
+                # Provide download
+                st.divider()
+                zip_buffer.seek(0)
+                ts = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+                st.download_button(
+                    "⬇ Download ZIP",
+                    data=zip_buffer.getvalue(),
+                    file_name=f"flow_charts_{ts}.zip",
+                    mime="application/zip",
+                    key="download_flow_charts_zip",
+                )
+                st.success(f"Generated {len(selected_names)} chart(s)")
+
+            except Exception as e:
+                status.update(label="Generation failed", state="error")
+                st.error(f"Error: {str(e)}")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # Page: Flow Replay
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -2598,6 +2762,8 @@ def main():
         page_flow_check()
     elif "Flow Map" in page:
         page_flow_map(active_name, active_meta)
+    elif "Flow Charts" in page:
+        page_flow_charts(active_name, active_meta)
     elif "Flow Replay" in page:
         page_flow_replay(active_name, active_meta)
     elif "Log Insights" in page:
