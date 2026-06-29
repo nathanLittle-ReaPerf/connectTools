@@ -2074,17 +2074,22 @@ def page_flow_charts(active_name: str, active_meta: dict):
                             zf.writestr(html_filename, html_content)
                             st.caption(f"  ✓ HTML: {html_filename}")
 
-                            # Generate PDF from HTML
+                            # Generate PDF from HTML using Playwright
                             try:
-                                from weasyprint import HTML, CSS
-                                import io as io2
+                                from playwright.sync_api import sync_playwright
 
-                                pdf_bytes = HTML(string=html_content).write_pdf()
+                                with sync_playwright() as p:
+                                    browser = p.chromium.launch(headless=True)
+                                    page = browser.new_page()
+                                    page.set_content(html_content)
+                                    pdf_bytes = page.pdf()
+                                    browser.close()
+
                                 pdf_filename = f"{flow_name}.pdf"
                                 zf.writestr(pdf_filename, pdf_bytes)
                                 st.caption(f"  ✓ PDF: {pdf_filename}")
                             except ImportError:
-                                st.warning(f"  ⚠️ weasyprint not installed; PDF skipped")
+                                st.warning(f"  ⚠️ Playwright not installed; PDF skipped")
                             except Exception as e:
                                 st.warning(f"  ⚠️ PDF generation failed: {str(e)}")
 
