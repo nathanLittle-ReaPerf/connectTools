@@ -406,6 +406,7 @@ def render_sidebar() -> tuple:
             "Lambda Errors": "Analyze Lambda failures across a time window. Group by error type, see affected contact IDs.",
             "Flow Analyze": "Scan flows for errors (broken refs, dead ends) and best-practice suggestions (UX, reliability, structure).",
             "Flow Check": "Compare flows across regions/accounts. Quick hash comparison, detailed diffs, or full inventory with CSV/JSON export.",
+            "Flow Map": "Build or refresh a local cache of all flows in the instance. Generates an HTML attribute reference, scenario template, and JSON map.",
             "Flow Replay": "Reconstruct and visualize a contact's flow path from CloudWatch logs. Interactive diagram with full-screen + PDF export.",
             "Log Insights": "Query CloudWatch Logs Insights against Connect log groups. Run saved queries, export to Excel with variable substitution.",
         }
@@ -423,6 +424,7 @@ def render_sidebar() -> tuple:
                 "Lambda Errors": "⚡  Lambda Errors",
                 "Flow Analyze": "🔬  Flow Analyze",
                 "Flow Check": "↔️  Flow Check",
+                "Flow Map": "🗺️  Flow Map",
                 "Flow Replay": "🎬  Flow Replay",
                 "Log Insights": "📊  Log Insights",
             }.get(x, x),
@@ -433,7 +435,7 @@ def render_sidebar() -> tuple:
             st.info(menu_tooltips[page], icon="ℹ️")
 
 
-    return active_name, active_meta, page.strip().lstrip("🔑🔎🔍↔️⚡🔬🎬📊 ")
+    return active_name, active_meta, page.strip().lstrip("🔑🔎🔍↔️⚡🔬🗺️🎬📊 ")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1780,6 +1782,173 @@ def page_flow_check():
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# Page: Flow Map
+# ══════════════════════════════════════════════════════════════════════════════
+
+def page_flow_map(active_name: str, active_meta: dict):
+    st.header("🗺️ Flow Map")
+    st.caption(
+        "Build a complete local cache of all flows in the instance. Maps attributes, Lambda functions, "
+        "DTMF inputs, and staffing checks. Generated files power Flow Replay and scenario building."
+    )
+
+    if not active_name:
+        st.warning("Select or add a profile in the sidebar first.")
+        return
+
+    instance_id = active_meta.get("instance_id", "")
+    region      = active_meta.get("region", "us-east-1")
+
+    if not instance_id:
+        st.warning("No instance ID on this profile.")
+        return
+
+    # ── Cache status ───────────────────────────────────────────────────────────
+    cache_dir = Path.home() / ".connecttools" / "flows" / instance_id
+    flowmaps_dir = FLOWSIM_DIR / "FlowMaps"
+    scenarios_dir = FLOWSIM_DIR / "Scenarios"
+
+    cache_exists = cache_dir.exists()
+    cache_count = sum(1 for _ in cache_dir.glob("*.json")) if cache_exists else 0
+
+    # Get cache age
+    cache_age_str = "—"
+    if cache_exists:
+        cache_time = max((f.stat().st_mtime for f in cache_dir.glob("*.json")), default=0)
+        if cache_time:
+            cache_age = dt.datetime.now() - dt.datetime.fromtimestamp(cache_time)
+            if cache_age.days == 0:
+                cache_age_str = f"{int(cache_age.total_seconds() // 3600)}h ago"
+            else:
+                cache_age_str = f"{cache_age.days}d ago"
+
+    st.markdown(f"**Cache status:** {cache_count} flow(s) cached · Last updated {cache_age_str}")
+    if cache_exists:
+        st.caption(f"📁 `{cache_dir}`")
+
+    # ── Build/refresh ──────────────────────────────────────────────────────────
+    col1, col2 = st.columns([2, 1])
+    with col1:
+        st.subheader("Flow Cache")
+    with col2:
+        force_refresh = st.checkbox("Force refresh (ignore cache)", value=False)
+
+    build_btn = st.button("🔨 Build Flow Map", type="primary", use_container_width=True)
+
+    if build_btn:
+        flow_map_script = FLOWSIM_DIR / "flow_map.py"
+        if not flow_map_script.exists():
+            st.error(f"flow_map.py not found at {flow_map_script}")
+            return
+
+        with st.status("Building flow map…", expanded=True) as status:
+            try:
+                st.write("Fetching all flows from instance…")
+                cmd = [
+                    sys.executable, str(flow_map_script),
+                    "--instance-id", instance_id,
+                    "--region", region,
+                    "--profile", active_name,
+                ]
+                if force_refresh:
+                    cmd.append("--force-refresh")
+
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+
+                if result.returncode != 0:
+                    status.update(label="Build failed", state="error")
+                    st.error("flow_map.py failed:")
+                    st.code(result.stderr or result.stdout)
+                    return
+
+                # Parse output for stats
+                output = result.stderr or result.stdout
+                st.write(output)
+
+                status.update(label="✓ Build complete", state="complete")
+
+            except subprocess.TimeoutExpired:
+                status.update(label="Build timeout", state="error")
+                st.error("Flow map build timed out (5 min limit).")
+                return
+            except Exception as e:
+                status.update(label="Build failed", state="error")
+                st.error(f"Error: {str(e)}")
+                return
+
+        # Refresh display
+        st.rerun()
+
+    # ── Show generated files ───────────────────────────────────────────────────
+    if cache_exists and cache_count > 0:
+        st.divider()
+        st.subheader("Generated Files")
+
+        # Look for HTML report
+        html_report = flowmaps_dir / f"flow_map_{instance_id}.html"
+        scenario_template = flowmaps_dir / f"scenario_{instance_id}.json"
+
+        col1, col2 = st.columns(2)
+        with col1:
+            st.caption("📊 **HTML Report**")
+            if html_report.exists():
+                size_mb = html_report.stat().st_size / (1024 * 1024)
+                st.caption(f"Size: {size_mb:.1f} MB")
+                with open(html_report, "rb") as f:
+                    st.download_button(
+                        "⬇ Download HTML Report",
+                        data=f.read(),
+                        file_name=html_report.name,
+                        mime="text/html",
+                        key="download_flow_map_html",
+                    )
+            else:
+                st.caption("Not generated (regenerate to create)")
+
+        with col2:
+            st.caption("📋 **Scenario Template**")
+            if scenario_template.exists():
+                size_kb = scenario_template.stat().st_size / 1024
+                st.caption(f"Size: {size_kb:.1f} KB")
+                with open(scenario_template, "rb") as f:
+                    st.download_button(
+                        "⬇ Download Scenario JSON",
+                        data=f.read(),
+                        file_name=scenario_template.name,
+                        mime="application/json",
+                        key="download_scenario_json",
+                    )
+            else:
+                st.caption("Not generated (regenerate to create)")
+
+        st.divider()
+        st.subheader("Cache Contents")
+        st.caption(f"{cache_count} flow(s) cached locally")
+
+        # List flows in cache
+        flows_info = []
+        for flow_file in sorted(cache_dir.glob("*.json")):
+            try:
+                with open(flow_file, "r") as f:
+                    flow_data = json.load(f)
+                    metadata = flow_data.get("metadata", {})
+                    flows_info.append({
+                        "Name": metadata.get("name", flow_file.stem),
+                        "Type": metadata.get("type", "CONTACT_FLOW"),
+                        "Status": metadata.get("status", "PUBLISHED"),
+                    })
+            except (json.JSONDecodeError, KeyError):
+                pass
+
+        if flows_info:
+            import pandas as pd
+            df = pd.DataFrame(flows_info)
+            st.dataframe(df, use_container_width=True, hide_index=True)
+        else:
+            st.info("No flows could be parsed from cache.")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # Page: Flow Replay
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -2427,6 +2596,8 @@ def main():
         page_flow_analyze(active_name, active_meta)
     elif "Flow Check" in page:
         page_flow_check()
+    elif "Flow Map" in page:
+        page_flow_map(active_name, active_meta)
     elif "Flow Replay" in page:
         page_flow_replay(active_name, active_meta)
     elif "Log Insights" in page:
