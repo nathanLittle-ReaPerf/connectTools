@@ -31,8 +31,8 @@ SYNOPSIS
     python flow_map.py --instance-id UUID [OPTIONS]
 
 DESCRIPTION
-    Scans every contact flow in an Amazon Connect instance and builds a complete
-    map of:
+    Scans every contact flow in an Amazon Connect instance (including customer queue,
+    whisper, hold, and transfer flows) and builds a complete map of:
       - Every contact attribute SET, CHECKed, or REFerenced, and in which flows
       - Every Lambda function invoked, and which flows invoke it
       - Every DTMF input block with its valid options
@@ -89,8 +89,8 @@ EXAMPLES
     python flow_map.py --instance-id <UUID> --map map.json
 
 IAM PERMISSIONS (only needed when fetching)
-    connect:ListContactFlows
-    connect:DescribeContactFlow
+    connect:ListContactFlows (required for all flow types)
+    connect:DescribeContactFlow (required for all flow types)
 """
 
 
@@ -169,19 +169,34 @@ def _make_client(region, profile):
 
 def _list_flows(client, instance_id: str) -> list[dict]:
     flows, token = [], None
-    while True:
-        kwargs = {"InstanceId": instance_id, "MaxResults": 100}
-        if token:
-            kwargs["NextToken"] = token
-        try:
-            resp = client.list_contact_flows(**kwargs)
-        except ClientError as e:
-            print(f"Error listing flows: {e.response['Error']['Message']}", file=sys.stderr)
-            sys.exit(1)
-        flows.extend(resp.get("ContactFlowSummaryList", []))
-        token = resp.get("NextToken")
-        if not token:
-            return flows
+    flow_types = [
+        "CONTACT_FLOW",
+        "CUSTOMER_QUEUE",
+        "CUSTOMER_HOLD",
+        "CUSTOMER_WHISPER",
+        "AGENT_HOLD",
+        "AGENT_WHISPER",
+        "OUTBOUND_WHISPER",
+        "AGENT_TRANSFER",
+        "QUEUE_TRANSFER",
+        "CAMPAIGN",
+    ]
+    for flow_type in flow_types:
+        token = None
+        while True:
+            kwargs = {"InstanceId": instance_id, "MaxResults": 100, "ContactFlowTypes": [flow_type]}
+            if token:
+                kwargs["NextToken"] = token
+            try:
+                resp = client.list_contact_flows(**kwargs)
+            except ClientError as e:
+                print(f"Error listing flows of type {flow_type}: {e.response['Error']['Message']}", file=sys.stderr)
+                continue
+            flows.extend(resp.get("ContactFlowSummaryList", []))
+            token = resp.get("NextToken")
+            if not token:
+                break
+    return flows
 
 
 def _describe_flow(client, instance_id: str, flow_id: str) -> dict | None:
