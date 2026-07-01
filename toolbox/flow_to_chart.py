@@ -320,6 +320,16 @@ def to_html(nodes, edges, start_id, flow_name):
     /* ── Diagram canvas ── */
     #cy {{ flex: 1; position: relative; }}
 
+    /* ── Node info panel ── */
+    #node-panel {{
+      position: fixed; left: -260px; top: 0; width: 248px; bottom: 0;
+      background: white; border-right: 1px solid #ddd;
+      box-shadow: 4px 0 16px rgba(0,0,0,0.1);
+      transition: left 0.22s ease; z-index: 300;
+      display: flex; flex-direction: column;
+    }}
+    #node-panel.open {{ left: 0; }}
+
     /* ── Color panel ── */
     #color-panel {{
       position: fixed; right: -260px; top: 0; width: 248px; bottom: 0;
@@ -395,6 +405,19 @@ def to_html(nodes, edges, start_id, flow_name):
   </header>
 
   <div id="cy"></div>
+
+  <!-- Node info panel -->
+  <div id="node-panel">
+    <div class="panel-header">
+      <span id="node-title">Node Details</span>
+      <button id="btn-close-node" title="Close">×</button>
+    </div>
+    <div class="panel-body">
+      <div id="node-info" style="font-size: 0.9rem; color: #444;">
+        Click a node to see details
+      </div>
+    </div>
+  </div>
 
   <!-- Color panel -->
   <div id="color-panel">
@@ -487,10 +510,10 @@ def to_html(nodes, edges, start_id, flow_name):
           selector: 'node',
           style: {{
             'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
-            'text-wrap': 'wrap', 'text-max-width': '160px',
-            'font-size': '11px', 'font-family': 'Arial, sans-serif',
-            'padding': '10px',
-            'shape': 'roundrectangle', 'border-width': 1,
+            'text-wrap': 'wrap', 'text-max-width': '200px',
+            'font-size': '10px', 'font-family': 'Arial, sans-serif',
+            'padding': '12px 14px',
+            'shape': 'roundrectangle', 'border-width': 2,
             'background-color': '#E3F2FD', 'border-color': '#90CAF9', 'color': '#333',
           }}
         }},
@@ -533,6 +556,38 @@ def to_html(nodes, edges, start_id, flow_name):
         animate: false, fit: true,
       }}
     }});
+
+    // ── Node selection ────────────────────────────────────────────────────────
+    const nodePanel = document.getElementById('node-panel');
+    const nodeTitle = document.getElementById('node-title');
+    const nodeInfo = document.getElementById('node-info');
+    const btnCloseNode = document.getElementById('btn-close-node');
+
+    function showNodePanel(node) {{
+      const label = node.data('label') || 'Unknown';
+      const ntype = node.data('ntype') || 'node';
+
+      nodeTitle.textContent = label.split('\\n')[0];
+      let infoHTML = `<strong>Type:</strong> ${{ntype}}<br>`;
+      infoHTML += `<strong>Label:</strong><br><code style="font-size:0.85rem; word-break:break-word;">${{label.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</code>`;
+
+      nodeInfo.innerHTML = infoHTML;
+      nodePanel.classList.add('open');
+    }}
+
+    function closeNodePanel() {{
+      nodePanel.classList.remove('open');
+    }}
+
+    cy.on('tap', 'node', function(evt) {{
+      showNodePanel(evt.target);
+    }});
+
+    cy.on('tap', function(evt) {{
+      if (evt.target === cy) closeNodePanel();
+    }});
+
+    if (btnCloseNode) btnCloseNode.addEventListener('click', closeNodePanel);
 
     // ── Zoom controls ─────────────────────────────────────────────────────────
     const initialZoom = cy.zoom();
