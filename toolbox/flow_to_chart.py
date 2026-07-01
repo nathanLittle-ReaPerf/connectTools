@@ -152,11 +152,6 @@ def _param_detail(action):
     p = action.get("Parameters") or {}
     details = {}
 
-    # Debug: log what we're seeing
-    if t and p:
-        import sys
-        print(f"DEBUG _param_detail: Type={t}, ParameterKeys={list(p.keys())[:5]}", file=sys.stderr)
-
     # Extract detailed info based on action type
     if t in ("SetAttributes", "SetContactAttributes"):
         attrs = p.get("Attributes") or {}
@@ -195,19 +190,29 @@ def _param_detail(action):
             details["Transfer To"] = _tail(queue_id)
 
     elif t in ("TransferContactToFlow", "InvokeFlowModule"):
-        flow_id = p.get("ContactFlowId") or p.get("FlowModuleId", "")
+        # Try various field names for flow ID
+        flow_id = (p.get("ContactFlowId") or
+                   p.get("FlowModuleId") or
+                   p.get("FlowId") or "")
         if flow_id:
-            details["Flow"] = _tail(flow_id)
+            details["Target Flow"] = _tail(flow_id)
 
     elif t == "InvokeLambdaFunction":
-        arn = p.get("LambdaFunctionARN", "")
+        # Try various field names for Lambda ARN
+        arn = (p.get("LambdaFunctionARN") or
+               p.get("FunctionArn") or
+               p.get("FunctionARN") or "")
         if arn:
             details["Function"] = _tail(arn)
+
         timeout = p.get("TimeoutInSeconds")
         if timeout:
             details["Timeout"] = f"{timeout}s"
-        # Invocation request (parameters being sent to Lambda)
-        inv_req = p.get("InvocationRequest")
+
+        # Try various field names for invocation request/payload
+        inv_req = (p.get("InvocationRequest") or
+                   p.get("Payload") or
+                   p.get("RequestTemplate") or "")
         if inv_req:
             # Try to parse if it's a JSON string
             if isinstance(inv_req, str):
@@ -217,9 +222,9 @@ def _param_detail(action):
                     keys = list(inv_dict.keys())[:3]
                     details["Request"] = ", ".join(keys)
                 except:
-                    details["Request"] = inv_req[:50]
+                    details["Request"] = inv_req[:40]
             else:
-                details["Request"] = str(inv_req)[:50]
+                details["Request"] = str(inv_req)[:40]
 
     elif t == "ConnectParticipant":
         reason = p.get("DisconnectReason")
@@ -745,11 +750,18 @@ def to_html(nodes, edges, start_id, flow_name):
         infoHTML += `</div>`;
       }}
 
-      // Debug: Show raw parameters if extracted params are empty
-      if (Object.keys(params).length === 0 && rawAction.parameters && Object.keys(rawAction.parameters).length > 0) {{
-        infoHTML += `<div style="font-size:0.75rem; color:#999; padding:6px; background:#fffacd; border:1px dashed #ccc; margin-bottom:8px; border-radius:3px;"><strong>⚠️ Raw Parameters (debug):</strong><br><code style="font-size:0.7rem; word-break:break-all;">`;
-        infoHTML += JSON.stringify(rawAction.parameters, null, 2).replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        infoHTML += `</code></div>`;
+      // Show raw parameters for debugging parameter extraction
+      if (rawAction.parameters && Object.keys(rawAction.parameters).length > 0) {{
+        const rawKeys = Object.keys(rawAction.parameters);
+        let showDebug = Object.keys(params).length === 0;  // Show if extraction failed
+
+        if (showDebug) {{
+          infoHTML += `<div style="font-size:0.75rem; color:#999; padding:6px; background:#fffacd; border:1px dashed #ccc; margin-bottom:8px; border-radius:3px;"><strong>⚠️ Raw Parameters (debug):</strong><br>`;
+          infoHTML += `<strong>Keys:</strong> ${{rawKeys.join(', ')}}<br><br>`;
+          infoHTML += `<code style="font-size:0.7rem; word-break:break-all;">`;
+          infoHTML += JSON.stringify(rawAction.parameters, null, 2).replace(/</g, '&lt;').replace(/>/g, '&gt;').substring(0, 500);
+          infoHTML += `</code></div>`;
+        }}
       }}
 
       // Block ID (small, at bottom)
