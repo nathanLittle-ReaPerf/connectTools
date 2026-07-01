@@ -159,15 +159,14 @@ def _param_detail(action):
             for key, val in list(attrs.items())[:5]:  # First 5 attributes
                 details[key] = str(val)[:40]
 
-    elif t in ("CheckAttribute", "CheckContactAttributes"):
+    elif t in ("CheckAttribute", "CheckContactAttributes", "Compare"):
         attr = p.get("Attribute") or p.get("AttributeToCheck")
         if attr:
             details["Checking"] = attr
-        # Get condition operands (what values it's checking for)
-        cond = p.get("Condition") or {}
-        if cond.get("Operands"):
-            operands = cond.get("Operands", [])
-            details["Values"] = ", ".join(str(v) for v in operands[:3])
+        # Try different field names for comparison values
+        comp_val = p.get("ComparisonValue") or p.get("Condition")
+        if comp_val:
+            details["Value"] = str(comp_val)[:40]
 
     elif t == "GetUserInput":
         text = p.get("Text")
@@ -175,7 +174,10 @@ def _param_detail(action):
             details["Prompt"] = text[:80]
 
     elif t == "MessageParticipant":
-        text = p.get("Text")
+        # Try different field names for message content
+        text = (p.get("Text") or
+                p.get("Media") or
+                p.get("SSML") or "")
         if text:
             details["Message"] = text[:80]
 
@@ -189,13 +191,13 @@ def _param_detail(action):
         if queue_id:
             details["Transfer To"] = _tail(queue_id)
 
-    elif t in ("TransferContactToFlow", "InvokeFlowModule"):
+    elif t in ("TransferContactToFlow", "TransferToFlow", "InvokeFlowModule"):
         # Try various field names for flow ID
         flow_id = (p.get("ContactFlowId") or
                    p.get("FlowModuleId") or
                    p.get("FlowId") or "")
         if flow_id:
-            details["Target Flow"] = _tail(flow_id)
+            details["Target"] = _tail(flow_id)
 
     elif t == "InvokeLambdaFunction":
         # Try various field names for Lambda ARN
@@ -205,26 +207,29 @@ def _param_detail(action):
         if arn:
             details["Function"] = _tail(arn)
 
-        timeout = p.get("TimeoutInSeconds")
+        # Try different field names for timeout
+        timeout = (p.get("InvocationTimeLimitSeconds") or
+                   p.get("TimeoutInSeconds"))
         if timeout:
             details["Timeout"] = f"{timeout}s"
 
-        # Try various field names for invocation request/payload
-        inv_req = (p.get("InvocationRequest") or
-                   p.get("Payload") or
-                   p.get("RequestTemplate") or "")
-        if inv_req:
+        # Try various field names for invocation attributes/payload
+        inv_attrs = (p.get("LambdaInvocationAttributes") or
+                     p.get("InvocationRequest") or
+                     p.get("Payload") or
+                     p.get("RequestTemplate") or "")
+        if inv_attrs:
             # Try to parse if it's a JSON string
-            if isinstance(inv_req, str):
+            if isinstance(inv_attrs, str):
                 try:
-                    inv_dict = json.loads(inv_req)
+                    inv_dict = json.loads(inv_attrs)
                     # Show key parameters
                     keys = list(inv_dict.keys())[:3]
-                    details["Request"] = ", ".join(keys)
+                    details["Attributes"] = ", ".join(keys)
                 except:
-                    details["Request"] = inv_req[:40]
+                    details["Attributes"] = inv_attrs[:40]
             else:
-                details["Request"] = str(inv_req)[:40]
+                details["Attributes"] = str(inv_attrs)[:40]
 
     elif t == "ConnectParticipant":
         reason = p.get("DisconnectReason")
