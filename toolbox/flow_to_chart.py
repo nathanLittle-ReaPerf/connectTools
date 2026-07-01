@@ -153,7 +153,7 @@ def _param_detail(action):
     details = {}
 
     # Extract detailed info based on action type
-    if t in ("SetAttributes", "SetContactAttributes"):
+    if t in ("SetAttributes", "SetContactAttributes", "UpdateContactAttributes"):
         attrs = p.get("Attributes") or {}
         if attrs:
             for key, val in list(attrs.items())[:5]:  # First 5 attributes
@@ -162,16 +162,18 @@ def _param_detail(action):
     elif t in ("CheckAttribute", "CheckContactAttributes", "Compare"):
         attr = p.get("Attribute") or p.get("AttributeToCheck")
         if attr:
-            details["Checking"] = attr
+            details["Checking"] = str(attr)
         # Try different field names for comparison values
         comp_val = p.get("ComparisonValue") or p.get("Condition")
         if comp_val:
-            details["Value"] = str(comp_val)[:40]
+            val_str = str(comp_val) if comp_val else ""
+            details["Value"] = val_str[:40] if len(val_str) > 40 else val_str
 
     elif t == "GetUserInput":
         text = p.get("Text")
         if text:
-            details["Prompt"] = text[:80]
+            text_str = str(text)
+            details["Prompt"] = text_str[:80] if len(text_str) > 80 else text_str
 
     elif t == "MessageParticipant":
         # Try different field names for message content
@@ -179,7 +181,8 @@ def _param_detail(action):
                 p.get("Media") or
                 p.get("SSML") or "")
         if text:
-            details["Message"] = text[:80]
+            text_str = str(text)
+            details["Message"] = text_str[:80] if len(text_str) > 80 else text_str
 
     elif t == "SetQueue":
         queue_id = _nested(p, "Queue", "Id") or p.get("QueueId", "")
@@ -197,7 +200,9 @@ def _param_detail(action):
                    p.get("FlowModuleId") or
                    p.get("FlowId") or "")
         if flow_id:
-            details["Target"] = _tail(flow_id)
+            # Use the UUID or name
+            flow_name = _tail(flow_id)
+            details["Target"] = flow_name
 
     elif t == "InvokeLambdaFunction":
         # Try various field names for Lambda ARN
@@ -227,9 +232,11 @@ def _param_detail(action):
                     keys = list(inv_dict.keys())[:3]
                     details["Attributes"] = ", ".join(keys)
                 except:
-                    details["Attributes"] = inv_attrs[:40]
+                    attr_str = inv_attrs
+                    details["Attributes"] = attr_str[:40] if len(attr_str) > 40 else attr_str
             else:
-                details["Attributes"] = str(inv_attrs)[:40]
+                attr_str = str(inv_attrs)
+                details["Attributes"] = attr_str[:100] if len(attr_str) > 100 else attr_str
 
     elif t == "ConnectParticipant":
         reason = p.get("DisconnectReason")
@@ -749,7 +756,17 @@ def to_html(nodes, edges, start_id, flow_name):
       if (Object.keys(params).length > 0) {{
         infoHTML += `<strong style="font-size:0.9rem;">Parameters:</strong><br><div style="font-size:0.8rem; padding:4px; margin-bottom:8px;">`;
         for (let key in params) {{
-          const val = String(params[key]).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          let val = String(params[key]).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+          // For flow blocks, try to show the action Identifier as flow name
+          if ((actionType === 'InvokeFlowModule' || actionType === 'TransferToFlow') && key === 'Target') {{
+            // Add the block Identifier as a more human-readable name
+            if (uid && !uid.match(/^[a-f0-9-]{{36}}$/i)) {{
+              // uid looks like a human name, not a UUID
+              val = uid + ' (' + val + ')';
+            }}
+          }}
+
           infoHTML += `<div style="margin:2px 0; padding:2px; background:#f0f9ff; border-left:2px solid #64B5F6;"><strong>${{key}}:</strong> ${{val}}</div>`;
         }}
         infoHTML += `</div>`;
