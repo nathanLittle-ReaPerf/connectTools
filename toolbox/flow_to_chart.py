@@ -584,6 +584,10 @@ def to_html(nodes, edges, start_id, flow_name):
   <script src="https://cdn.jsdelivr.net/npm/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
   <script>
+    console.log('═════════════════════════════════════════════════════════════');
+    console.log('Flow Chart: {safe_title}');
+    console.log('═════════════════════════════════════════════════════════════');
+
     // ── Cytoscape init ────────────────────────────────────────────────────────
     const cy = cytoscape({{
       container: document.getElementById('cy'),
@@ -641,6 +645,18 @@ def to_html(nodes, edges, start_id, flow_name):
         nodeSep: 60, rankSep: 80, edgeSep: 20, padding: 40,
         animate: false, fit: true,
       }}
+    }});
+
+    // Log loaded data
+    console.log('Nodes loaded:', cy.nodes().length);
+    console.log('Edges loaded:', cy.edges().length);
+    cy.nodes().forEach(node => {{
+      const data = node.data();
+      console.log(`  Node: ${{data.id}} (${{data.type}})`, {{
+        label: data.label.substring(0, 30) + '...',
+        params: data.params,
+        rawAction: data.rawAction
+      }});
     }});
 
     // ── Node selection ────────────────────────────────────────────────────────

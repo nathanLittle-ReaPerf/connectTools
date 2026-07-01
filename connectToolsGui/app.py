@@ -11,6 +11,7 @@ from __future__ import annotations
 import configparser
 import datetime as dt
 import json
+import logging
 import subprocess
 import sys
 import time
@@ -20,6 +21,19 @@ import boto3
 import streamlit as st
 from botocore.config import Config
 from botocore.exceptions import ClientError
+
+# ── Configure logging ─────────────────────────────────────────────────────────
+logging.basicConfig(
+    level=logging.DEBUG,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+    ]
+)
+logger = logging.getLogger(__name__)
+logger.info("═" * 80)
+logger.info("Starting connectTools GUI")
+logger.info("═" * 80)
 
 # ── Add lib and flowSim dirs to path so we can import shared modules ────────────
 sys.path.insert(0, str(Path(__file__).parent.parent / "lib"))
@@ -2115,22 +2129,31 @@ def page_flow_charts(active_name: str, active_meta: dict):
                     zf = None
 
                 try:
+                    logger.info(f"Generating charts for {len(selected_names)} flow(s): {selected_names}")
+                    logger.info(f"Export format: {export_format}, Use ZIP: {use_zip}")
+
                     for flow_info in flows_data:
                         flow_name = flow_info["name"]
                         if flow_name not in selected_names:
                             continue
 
+                        logger.info(f"Processing flow: {flow_name}")
                         st.write(f"Processing **{flow_name}**…")
 
                         try:
                             # Get flow content
                             flow_content = flow_info["data"].get("content", {})
                             if not flow_content:
+                                logger.warning(f"No content for flow: {flow_name}")
                                 st.warning(f"  ⚠️ No content for {flow_name}")
                                 continue
 
+                            logger.debug(f"Flow has {len(flow_content.get('Actions', []))} actions")
+
                             # Build graph
+                            logger.info(f"Building graph for {flow_name}")
                             nodes, edges, start_id = ftc.build_graph(flow_content)
+                            logger.info(f"Graph built: {len(nodes)} nodes, {len(edges)} edges")
 
                             # Generate HTML
                             html_content = ftc.to_html(nodes, edges, start_id, flow_name)
