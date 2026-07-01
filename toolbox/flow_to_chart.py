@@ -74,7 +74,7 @@ def build_graph(content):
     Parse the Actions array into nodes and edges.
 
     Returns:
-        nodes  — dict {id: {label, hint, type, is_decision, is_terminal}}
+        nodes  — dict {id: {label, hint, type, is_decision, is_terminal, action, params}}
         edges  — list of {src, dst, label}
         start_id — ID of the first action
     """
@@ -91,6 +91,7 @@ def build_graph(content):
             "type":  atype,
             "is_decision": atype in DECISION_TYPES,
             "is_terminal": atype in TERMINAL_TYPES,
+            "action": action,  # Store full action for parameter extraction
         }
 
     edges = []
@@ -143,6 +144,53 @@ def _param_hint(action):
         except Exception:
             pass
     return ""
+
+
+def _param_detail(action):
+    """Extract detailed parameter info for the info panel."""
+    t = action.get("Type", "")
+    p = action.get("Parameters") or {}
+    details = {}
+
+    # Extract detailed info based on action type
+    if t in ("SetAttributes", "SetContactAttributes"):
+        attrs = p.get("Attributes") or {}
+        for key, val in list(attrs.items())[:5]:  # First 5 attributes
+            details[key] = val
+    elif t in ("CheckAttribute", "CheckContactAttributes"):
+        attr = p.get("Attribute") or p.get("AttributeToCheck")
+        if attr:
+            details["Attribute"] = attr
+        # Try to get condition if available
+        cond = p.get("Condition") or {}
+        if cond.get("Operands"):
+            details["Values"] = ", ".join(str(v) for v in cond.get("Operands", [])[:3])
+    elif t == "InvokeFlowModule":
+        flow_id = p.get("FlowModuleId", "")
+        if flow_id:
+            details["Flow"] = _tail(flow_id)
+    elif t == "InvokeLambdaFunction":
+        arn = p.get("LambdaFunctionARN", "")
+        if arn:
+            details["Function"] = _tail(arn)
+    elif t == "SetQueue":
+        queue_id = _nested(p, "Queue", "Id") or p.get("QueueId", "")
+        if queue_id:
+            details["Queue"] = _tail(queue_id)
+    elif t in ("TransferContactToQueue", "TransferContactToFlow"):
+        flow_id = p.get("ContactFlowId", "")
+        if flow_id:
+            details["Target"] = _tail(flow_id)
+    elif t == "MessageParticipant":
+        text = p.get("Text")
+        if text:
+            details["Text"] = text[:60]
+    elif t == "GetUserInput":
+        text = p.get("Text")
+        if text:
+            details["Prompt"] = text[:60]
+
+    return details
 
 
 def _tail(arn_or_id):
@@ -270,10 +318,18 @@ def to_html(nodes, edges, start_id, flow_name):
         ntype = ("terminal" if node["is_terminal"]
                  else "decision" if node["is_decision"]
                  else "default")
+
+        # Extract detailed parameters
+        params = {}
+        if "action" in node:
+            params = _param_detail(node["action"])
+
         elements.append({"data": {
             "id": nid, "label": label, "ntype": ntype,
             "hint": node.get("hint", ""),
             "uid": uid,
+            "type": node.get("type", ""),
+            "params": json.dumps(params),  # Store as JSON string
         }})
 
     for i, edge in enumerate(edges):
@@ -514,12 +570,12 @@ def to_html(nodes, edges, start_id, flow_name):
           selector: 'node',
           style: {{
             'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
-            'text-wrap': 'wrap', 'text-max-width': '140px',
-            'font-size': '11px', 'font-family': 'Arial, sans-serif',
-            'padding': '18px 16px',
+            'text-wrap': 'wrap', 'text-max-width': '120px',
+            'font-size': '10px', 'font-family': 'Arial, sans-serif',
+            'padding': '20px 18px',
             'shape': 'roundrectangle', 'border-width': 2,
             'background-color': '#E3F2FD', 'border-color': '#90CAF9', 'color': '#333',
-            'min-width': '160px', 'min-height': '90px',
+            'width': '180px', 'height': '100px',
           }}
         }},
         {{
@@ -571,8 +627,15 @@ def to_html(nodes, edges, start_id, flow_name):
     function showNodePanel(node) {{
       const label = node.data('label') || 'Unknown';
       const ntype = node.data('ntype') || 'unknown';
+      const actionType = node.data('type') || '';
       const hint = node.data('hint') || '';
       const uid = node.data('uid') || '';
+
+      let params = {{}};
+      try {{
+        const paramsStr = node.data('params');
+        if (paramsStr) params = JSON.parse(paramsStr);
+      }} catch(e) {{}}
 
       const firstLine = label.split('\\n')[0];
       nodeTitle.textContent = firstLine;
@@ -588,17 +651,27 @@ def to_html(nodes, edges, start_id, flow_name):
       }};
       infoHTML += `<div style="margin-bottom:8px; padding:4px 8px; background:#f0f0f0; border-radius:3px; font-weight:600;">${{typeBadges[ntype] || ntype}}</div>`;
 
-      // Action name (first line)
-      infoHTML += `<strong>Action:</strong><br><code style="font-size:0.85rem; word-break:break-word; display:block; padding:4px; background:#f9f9f9; border-radius:3px; margin-bottom:8px;">${{firstLine.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</code>`;
-
-      // Hint/description if present
-      if (hint) {{
-        infoHTML += `<strong>Details:</strong><br><div style="font-size:0.85rem; color:#555; padding:4px; margin-bottom:8px;">${{hint.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</div>`;
+      // Action type (e.g., "SetAttributes", "CheckAttribute")
+      if (actionType && actionType !== 'Unknown') {{
+        infoHTML += `<div style="font-size:0.8rem; color:#666; margin-bottom:4px; padding:2px 4px; background:#f5f5f5; border-left:2px solid #90CAF9;">${{actionType}}</div>`;
       }}
 
-      // Block ID
+      // Action name (first line)
+      infoHTML += `<strong style="font-size:0.9rem;">Action:</strong><br><code style="font-size:0.8rem; word-break:break-word; display:block; padding:4px; background:#f9f9f9; border-radius:3px; margin-bottom:8px;">${{firstLine.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</code>`;
+
+      // Parameters if any
+      if (Object.keys(params).length > 0) {{
+        infoHTML += `<strong style="font-size:0.9rem;">Parameters:</strong><br><div style="font-size:0.8rem; padding:4px; margin-bottom:8px;">`;
+        for (let key in params) {{
+          const val = String(params[key]).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          infoHTML += `<div style="margin:2px 0; padding:2px; background:#f0f9ff; border-left:2px solid #64B5F6;"><strong>${{key}}:</strong> ${{val}}</div>`;
+        }}
+        infoHTML += `</div>`;
+      }}
+
+      // Block ID (small, at bottom)
       if (uid) {{
-        infoHTML += `<strong>Block ID:</strong><br><code style="font-size:0.75rem; word-break:break-all; color:#999; display:block; padding:3px; background:#f9f9f9; border-radius:3px;">${{uid.substring(0, 24)}}...</code>`;
+        infoHTML += `<div style="font-size:0.7rem; color:#999; padding:4px; border-top:1px solid #eee; margin-top:8px; padding-top:6px;">ID: ${{uid.substring(0, 16)}}...</div>`;
       }}
 
       nodeInfo.innerHTML = infoHTML;
