@@ -2103,11 +2103,18 @@ def page_flow_charts(active_name: str, active_meta: dict):
                 import zipfile
                 import tempfile
 
-                # Create temporary directory for outputs
+                # Determine if we need ZIP (PNG export or multiple flows)
+                use_zip = (export_format == "HTML + PNG (high DPI)") or (len(selected_names) > 1)
                 temp_dir = Path(tempfile.mkdtemp())
-                zip_buffer = io.BytesIO()
+                single_html = None  # Store single HTML if not using ZIP
 
-                with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+                if use_zip:
+                    zip_buffer = io.BytesIO()
+                    zf = zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED)
+                else:
+                    zf = None
+
+                try:
                     for flow_info in flows_data:
                         flow_name = flow_info["name"]
                         if flow_name not in selected_names:
@@ -2128,9 +2135,12 @@ def page_flow_charts(active_name: str, active_meta: dict):
                             # Generate HTML
                             html_content = ftc.to_html(nodes, edges, start_id, flow_name)
 
-                            # Add HTML to ZIP
+                            # Store or add to ZIP
                             html_filename = f"{flow_name}.html"
-                            zf.writestr(html_filename, html_content)
+                            if use_zip:
+                                zf.writestr(html_filename, html_content)
+                            else:
+                                single_html = (html_filename, html_content)  # Store for direct download
                             st.caption(f"  ✓ HTML: {html_filename}")
 
                             # Generate high-DPI PNG if requested
@@ -2167,21 +2177,38 @@ def page_flow_charts(active_name: str, active_meta: dict):
                             st.error(f"  ❌ Error processing {flow_name}: {str(e)}")
                             continue
 
+                    if use_zip:
+                        zf.close()
+
                 status.update(label="✓ Charts generated", state="complete")
 
                 # Provide download
                 st.divider()
-                zip_buffer.seek(0)
                 ts = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
 
-                st.download_button(
-                    "⬇ Download ZIP",
-                    data=zip_buffer.getvalue(),
-                    file_name=f"flow_charts_{ts}.zip",
-                    mime="application/zip",
-                    key=f"download_flow_charts_zip_{ts}",
-                    use_container_width=True,
-                )
+                if use_zip:
+                    zip_buffer.seek(0)
+                    st.download_button(
+                        "⬇ Download ZIP",
+                        data=zip_buffer.getvalue(),
+                        file_name=f"flow_charts_{ts}.zip",
+                        mime="application/zip",
+                        key=f"download_flow_charts_zip_{ts}",
+                        use_container_width=True,
+                    )
+                else:
+                    # Single HTML file - download directly without ZIP
+                    if single_html:
+                        filename, content = single_html
+                        st.download_button(
+                            f"⬇ Download {filename}",
+                            data=content,
+                            file_name=filename,
+                            mime="text/html",
+                            key=f"download_flow_chart_html_{ts}",
+                            use_container_width=True,
+                        )
+
                 st.success(f"✓ Generated {len(selected_names)} chart(s) — click the button to download")
 
             except Exception as e:
