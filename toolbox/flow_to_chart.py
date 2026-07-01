@@ -338,8 +338,15 @@ def to_html(nodes, edges, start_id, flow_name):
 
         # Extract detailed parameters
         params = {}
+        raw_action = {}
         if "action" in node:
-            params = _param_detail(node["action"])
+            action = node["action"]
+            params = _param_detail(action)
+            # Also store raw action type and parameters for debugging
+            raw_action = {
+                "type": action.get("Type", ""),
+                "parameters": action.get("Parameters", {})
+            }
 
         elements.append({"data": {
             "id": nid, "label": label, "ntype": ntype,
@@ -347,6 +354,7 @@ def to_html(nodes, edges, start_id, flow_name):
             "uid": uid,
             "type": node.get("type", ""),
             "params": json.dumps(params),  # Store as JSON string
+            "rawAction": json.dumps(raw_action),  # For debugging
         }})
 
     for i, edge in enumerate(edges):
@@ -649,10 +657,22 @@ def to_html(nodes, edges, start_id, flow_name):
       const uid = node.data('uid') || '';
 
       let params = {{}};
+      let rawAction = {{}};
       try {{
         const paramsStr = node.data('params');
         if (paramsStr) params = JSON.parse(paramsStr);
-      }} catch(e) {{}}
+      }} catch(e) {{
+        console.error('Failed to parse params:', e);
+      }}
+      try {{
+        const rawStr = node.data('rawAction');
+        if (rawStr) rawAction = JSON.parse(rawStr);
+      }} catch(e) {{
+        console.error('Failed to parse rawAction:', e);
+      }}
+
+      // Log to console for debugging
+      console.log('Block:', actionType, 'Params:', params, 'Raw:', rawAction);
 
       const firstLine = label.split('\\n')[0];
       nodeTitle.textContent = firstLine;
@@ -684,6 +704,13 @@ def to_html(nodes, edges, start_id, flow_name):
           infoHTML += `<div style="margin:2px 0; padding:2px; background:#f0f9ff; border-left:2px solid #64B5F6;"><strong>${{key}}:</strong> ${{val}}</div>`;
         }}
         infoHTML += `</div>`;
+      }}
+
+      // Debug: Show raw parameters if extracted params are empty
+      if (Object.keys(params).length === 0 && rawAction.parameters && Object.keys(rawAction.parameters).length > 0) {{
+        infoHTML += `<div style="font-size:0.75rem; color:#999; padding:6px; background:#fffacd; border:1px dashed #ccc; margin-bottom:8px; border-radius:3px;"><strong>⚠️ Raw Parameters (debug):</strong><br><code style="font-size:0.7rem; word-break:break-all;">`;
+        infoHTML += JSON.stringify(rawAction.parameters, null, 2).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        infoHTML += `</code></div>`;
       }}
 
       // Block ID (small, at bottom)
