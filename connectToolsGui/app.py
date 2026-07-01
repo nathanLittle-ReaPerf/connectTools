@@ -2180,6 +2180,11 @@ def page_flow_charts(active_name: str, active_meta: dict):
                     if use_zip:
                         zf.close()
 
+                except Exception as e:
+                    status.update(label="Generation failed", state="error")
+                    st.error(f"Error: {str(e)}")
+                    return
+
                 status.update(label="✓ Charts generated", state="complete")
 
                 # Provide download
