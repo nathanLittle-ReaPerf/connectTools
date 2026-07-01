@@ -206,6 +206,20 @@ def _param_detail(action):
         timeout = p.get("TimeoutInSeconds")
         if timeout:
             details["Timeout"] = f"{timeout}s"
+        # Invocation request (parameters being sent to Lambda)
+        inv_req = p.get("InvocationRequest")
+        if inv_req:
+            # Try to parse if it's a JSON string
+            if isinstance(inv_req, str):
+                try:
+                    inv_dict = json.loads(inv_req)
+                    # Show key parameters
+                    keys = list(inv_dict.keys())[:3]
+                    details["Request"] = ", ".join(keys)
+                except:
+                    details["Request"] = inv_req[:50]
+            else:
+                details["Request"] = str(inv_req)[:50]
 
     elif t == "ConnectParticipant":
         reason = p.get("DisconnectReason")
@@ -412,7 +426,7 @@ def to_html(nodes, edges, start_id, flow_name):
 
     /* ── Node info panel ── */
     #node-panel {{
-      position: fixed; left: -260px; top: 0; width: 248px; bottom: 0;
+      position: fixed; left: -372px; top: 0; width: 360px; bottom: 0;
       background: white; border-right: 1px solid #ddd;
       box-shadow: 4px 0 16px rgba(0,0,0,0.1);
       transition: left 0.22s ease; z-index: 300;
@@ -422,7 +436,7 @@ def to_html(nodes, edges, start_id, flow_name):
 
     /* ── Color panel ── */
     #color-panel {{
-      position: fixed; right: -260px; top: 0; width: 248px; bottom: 0;
+      position: fixed; right: -372px; top: 0; width: 360px; bottom: 0;
       background: white; border-left: 1px solid #ddd;
       box-shadow: -4px 0 16px rgba(0,0,0,0.1);
       transition: right 0.22s ease; z-index: 300;
