@@ -270,7 +270,11 @@ def to_html(nodes, edges, start_id, flow_name):
         ntype = ("terminal" if node["is_terminal"]
                  else "decision" if node["is_decision"]
                  else "default")
-        elements.append({"data": {"id": nid, "label": label, "ntype": ntype}})
+        elements.append({"data": {
+            "id": nid, "label": label, "ntype": ntype,
+            "hint": node.get("hint", ""),
+            "uid": uid,
+        }})
 
     for i, edge in enumerate(edges):
         elements.append({"data": {
@@ -510,11 +514,12 @@ def to_html(nodes, edges, start_id, flow_name):
           selector: 'node',
           style: {{
             'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
-            'text-wrap': 'wrap', 'text-max-width': '200px',
-            'font-size': '10px', 'font-family': 'Arial, sans-serif',
-            'padding': '12px 14px',
+            'text-wrap': 'wrap', 'text-max-width': '140px',
+            'font-size': '11px', 'font-family': 'Arial, sans-serif',
+            'padding': '18px 16px',
             'shape': 'roundrectangle', 'border-width': 2,
             'background-color': '#E3F2FD', 'border-color': '#90CAF9', 'color': '#333',
+            'min-width': '160px', 'min-height': '90px',
           }}
         }},
         {{
@@ -565,11 +570,36 @@ def to_html(nodes, edges, start_id, flow_name):
 
     function showNodePanel(node) {{
       const label = node.data('label') || 'Unknown';
-      const ntype = node.data('ntype') || 'node';
+      const ntype = node.data('ntype') || 'unknown';
+      const hint = node.data('hint') || '';
+      const uid = node.data('uid') || '';
 
-      nodeTitle.textContent = label.split('\\n')[0];
-      let infoHTML = `<strong>Type:</strong> ${{ntype}}<br>`;
-      infoHTML += `<strong>Label:</strong><br><code style="font-size:0.85rem; word-break:break-word;">${{label.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</code>`;
+      const firstLine = label.split('\\n')[0];
+      nodeTitle.textContent = firstLine;
+
+      let infoHTML = '';
+
+      // Type badge
+      const typeBadges = {{
+        'start': '🟢 Start',
+        'decision': '🔷 Decision',
+        'terminal': '🔴 Terminal',
+        'default': '⬜ Action'
+      }};
+      infoHTML += `<div style="margin-bottom:8px; padding:4px 8px; background:#f0f0f0; border-radius:3px; font-weight:600;">${{typeBadges[ntype] || ntype}}</div>`;
+
+      // Action name (first line)
+      infoHTML += `<strong>Action:</strong><br><code style="font-size:0.85rem; word-break:break-word; display:block; padding:4px; background:#f9f9f9; border-radius:3px; margin-bottom:8px;">${{firstLine.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</code>`;
+
+      // Hint/description if present
+      if (hint) {{
+        infoHTML += `<strong>Details:</strong><br><div style="font-size:0.85rem; color:#555; padding:4px; margin-bottom:8px;">${{hint.replace(/</g, '&lt;').replace(/>/g, '&gt;')}}</div>`;
+      }}
+
+      // Block ID
+      if (uid) {{
+        infoHTML += `<strong>Block ID:</strong><br><code style="font-size:0.75rem; word-break:break-all; color:#999; display:block; padding:3px; background:#f9f9f9; border-radius:3px;">${{uid.substring(0, 24)}}...</code>`;
+      }}
 
       nodeInfo.innerHTML = infoHTML;
       nodePanel.classList.add('open');
