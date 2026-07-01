@@ -603,70 +603,76 @@ def to_html(nodes, edges, start_id, flow_name):
     // ── Zoom controls ─────────────────────────────────────────────────────────
     const initialZoom = cy.zoom();
     const zoomLabel = document.getElementById('zoom-label');
+    let currentZoomLevel = initialZoom;
 
     function updateLabel() {{
-      const current = cy.zoom();
-      const pct = Math.round((current / initialZoom) * 100);
+      const pct = Math.round((currentZoomLevel / initialZoom) * 100);
       if (zoomLabel) zoomLabel.textContent = pct + '%';
     }}
 
-    cy.on('zoom', updateLabel);
     updateLabel();
 
     function fit() {{
       cy.fit(null, 40);
-      setTimeout(updateLabel, 100);
+      currentZoomLevel = cy.zoom();
+      updateLabel();
     }}
 
     function zoomIn() {{
-      const newZoom = cy.zoom() * 1.25;
-      cy.zoom(newZoom);
+      console.log('Zoom in clicked, current:', cy.zoom());
+      currentZoomLevel = cy.zoom() * 1.25;
+      cy.viewport({{zoom: currentZoomLevel}});
       updateLabel();
+      console.log('Zoomed to:', currentZoomLevel);
     }}
 
     function zoomOut() {{
-      const newZoom = cy.zoom() * 0.8;
-      cy.zoom(newZoom);
+      console.log('Zoom out clicked, current:', cy.zoom());
+      currentZoomLevel = cy.zoom() * 0.8;
+      cy.viewport({{zoom: currentZoomLevel}});
       updateLabel();
+      console.log('Zoomed to:', currentZoomLevel);
     }}
 
-    // Attach button listeners with multiple fallback methods
-    document.addEventListener('DOMContentLoaded', function() {{
+    // Listen for actual zoom events from Cytoscape
+    cy.on('viewport', function() {{
+      currentZoomLevel = cy.zoom();
+      updateLabel();
+    }});
+
+    // Setup button handlers - use setTimeout to ensure DOM is ready
+    setTimeout(function() {{
       const btnZoomIn = document.getElementById('btn-zoom-in');
       const btnZoomOut = document.getElementById('btn-zoom-out');
       const btnReset = document.getElementById('btn-reset');
 
+      console.log('Setting up zoom buttons:', btnZoomIn, btnZoomOut, btnReset);
+
       if (btnZoomIn) {{
-        btnZoomIn.onclick = zoomIn;
-        btnZoomIn.addEventListener('click', zoomIn);
+        btnZoomIn.onmousedown = function(e) {{
+          e.preventDefault();
+          e.stopPropagation();
+          zoomIn();
+          return false;
+        }};
       }}
       if (btnZoomOut) {{
-        btnZoomOut.onclick = zoomOut;
-        btnZoomOut.addEventListener('click', zoomOut);
+        btnZoomOut.onmousedown = function(e) {{
+          e.preventDefault();
+          e.stopPropagation();
+          zoomOut();
+          return false;
+        }};
       }}
       if (btnReset) {{
-        btnReset.onclick = fit;
-        btnReset.addEventListener('click', fit);
+        btnReset.onmousedown = function(e) {{
+          e.preventDefault();
+          e.stopPropagation();
+          fit();
+          return false;
+        }};
       }}
-    }});
-
-    // Also attach immediately in case DOM is already ready
-    const btnZoomIn = document.getElementById('btn-zoom-in');
-    const btnZoomOut = document.getElementById('btn-zoom-out');
-    const btnReset = document.getElementById('btn-reset');
-
-    if (btnZoomIn) {{
-      btnZoomIn.onclick = zoomIn;
-      btnZoomIn.addEventListener('click', zoomIn);
-    }}
-    if (btnZoomOut) {{
-      btnZoomOut.onclick = zoomOut;
-      btnZoomOut.addEventListener('click', zoomOut);
-    }}
-    if (btnReset) {{
-      btnReset.onclick = fit;
-      btnReset.addEventListener('click', fit);
-    }}
+    }}, 100);
 
     window.addEventListener('resize', fit);
 
