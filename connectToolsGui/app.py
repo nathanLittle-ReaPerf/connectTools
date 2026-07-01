@@ -2090,10 +2090,12 @@ def page_flow_charts(active_name: str, active_meta: dict):
     )
 
     if generate_btn and selected_names:
-        # Import flow_to_chart functions
+        # Import flow_to_chart functions (with forced reload)
         import sys
+        import importlib
         sys.path.insert(0, str(Path(__file__).parent.parent / "toolbox"))
         import flow_to_chart as ftc
+        importlib.reload(ftc)  # Force reload to get latest code
 
         with st.status("Generating charts…", expanded=True) as status:
             try:
