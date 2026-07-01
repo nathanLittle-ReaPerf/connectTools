@@ -285,6 +285,7 @@ def scan_flow(envelope: dict) -> dict:
     hours_checks:    list[dict]      = []
     staffing_checks: list[dict]      = []
     flow_transfers:  list[dict]      = []
+    flow_invokes:    list[dict]      = []
     external_keys:   set[str]        = set()
 
     def _attr_entry(key: str) -> dict:
@@ -377,6 +378,12 @@ def scan_flow(envelope: dict) -> dict:
             flow_transfers.append({"block": blabel, "target_id": target_id})
             continue
 
+        # ── Flow invocation ───────────────────────────────────────────────────
+        if btype == "InvokeFlowModule":
+            target_id = params.get("FlowModuleId") or ""
+            flow_invokes.append({"block": blabel, "target_id": target_id})
+            continue
+
         # ── General REF scan ──────────────────────────────────────────────────
         for path, ref_name in _find_refs(params, _ATTR_REF, "Parameters"):
             entry = _attr_entry(ref_name)["referenced"]
@@ -394,20 +401,28 @@ def scan_flow(envelope: dict) -> dict:
         "hours_checks":     hours_checks,
         "staffing_checks":  staffing_checks,
         "flow_transfers":   flow_transfers,
+        "flow_invokes":     flow_invokes,
         "external_keys":    sorted(external_keys),
     }
 
 
 # ── Map building ───────────────────────────────────────────────────────────────
 
-def build_map(instance_id: str, envelopes: list[dict]) -> dict:
+def build_map(instance_id: str, envelopes: list[dict]) -> tuple[dict, dict]:
+    """Build map and return (map_data, flow_id_to_name_mapping)."""
     flows_data = [scan_flow(e) for e in envelopes]
 
     all_attrs:   dict[str, dict] = {}
     all_lambdas: dict[str, list] = {}
+    flow_id_map: dict[str, str]  = {}  # flow_id → flow_name
 
     for fd in flows_data:
         fname = fd["name"]
+        flow_id = fd["id"]
+
+        # Build flow ID → name mapping
+        if flow_id:
+            flow_id_map[flow_id] = fname
 
         for key, usage in fd["attributes"].items():
             if key not in all_attrs:
@@ -428,7 +443,7 @@ def build_map(instance_id: str, envelopes: list[dict]) -> dict:
                 if fname not in all_lambdas[arn]:
                     all_lambdas[arn].append(fname)
 
-    return {
+    map_data = {
         "instance_id":  instance_id,
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "flow_count":   len(flows_data),
@@ -436,6 +451,8 @@ def build_map(instance_id: str, envelopes: list[dict]) -> dict:
         "attributes":   all_attrs,
         "lambdas":      all_lambdas,
     }
+
+    return map_data, flow_id_map
 
 
 # ── Scenario template ──────────────────────────────────────────────────────────
@@ -769,7 +786,11 @@ examples:
             sys.exit(1)
 
     # ── Build map ─────────────────────────────────────────────────────────────
-    map_data = build_map(instance_id, envelopes)
+    map_data, flow_id_map = build_map(instance_id, envelopes)
+
+    # ── Save flows manifest ───────────────────────────────────────────────
+    manifest_path = _cache_dir(instance_id) / "flows_manifest.json"
+    manifest_path.write_text(json.dumps(flow_id_map, indent=2))
 
     # ── Outputs ───────────────────────────────────────────────────────────────
     print_summary(map_data)

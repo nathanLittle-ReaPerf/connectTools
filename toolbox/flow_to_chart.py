@@ -16,6 +16,22 @@ from pathlib import Path
 import ct_snapshot
 
 
+# ── Flow manifest loading ────────────────────────────────────────────────────
+
+def _load_flows_manifest(instance_id: str = None) -> dict:
+    """Load flow ID → name mapping from cache, if available."""
+    if not instance_id:
+        return {}
+    cache_dir = Path.home() / ".connecttools" / "flows" / instance_id
+    manifest_path = cache_dir / "flows_manifest.json"
+    if manifest_path.exists():
+        try:
+            return json.loads(manifest_path.read_text())
+        except (json.JSONDecodeError, OSError):
+            return {}
+    return {}
+
+
 # ── Action type metadata ──────────────────────────────────────────────────────
 
 TYPE_LABELS = {
@@ -347,13 +363,18 @@ def to_mermaid(nodes, edges, start_id, flow_name):
 
 # ── HTML renderer (Cytoscape.js) ──────────────────────────────────────────────
 
-def to_html(nodes, edges, start_id, flow_name):
+def to_html(nodes, edges, start_id, flow_name, flows_manifest=None):
     """Render the flow graph as a self-contained HTML file using Cytoscape.js.
 
     Cytoscape sizes nodes to fit their text, wraps long labels, and positions
     edge labels without overlap. Includes a slide-in color panel with presets
     and per-node-type color pickers.
+
+    Args:
+        flows_manifest: Optional dict of flow_id → flow_name mapping
     """
+    if flows_manifest is None:
+        flows_manifest = {}
     elements = []
 
     if start_id:
@@ -402,6 +423,7 @@ def to_html(nodes, edges, start_id, flow_name):
         }})
 
     elements_json = json.dumps(elements, ensure_ascii=False)
+    flows_manifest_json = json.dumps(flows_manifest, ensure_ascii=False)
     safe_title    = (flow_name.replace("&", "&amp;")
                               .replace("<", "&lt;")
                               .replace(">", "&gt;"))
@@ -624,6 +646,9 @@ def to_html(nodes, edges, start_id, flow_name):
     console.log('Flow Chart: {safe_title}');
     console.log('═════════════════════════════════════════════════════════════');
 
+    // ── Flow manifest (flow ID → name mapping) ───────────────────────────────
+    const flowsManifest = {flows_manifest_json};
+
     // ── Cytoscape init ────────────────────────────────────────────────────────
     const cy = cytoscape({{
       container: document.getElementById('cy'),
@@ -758,12 +783,12 @@ def to_html(nodes, edges, start_id, flow_name):
         for (let key in params) {{
           let val = String(params[key]).replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-          // For flow blocks, try to show the action Identifier as flow name
+          // For flow blocks, show flow name from manifest if available
           if ((actionType === 'InvokeFlowModule' || actionType === 'TransferToFlow') && key === 'Target') {{
-            // Add the block Identifier as a more human-readable name
-            if (uid && !uid.match(/^[a-f0-9-]{{36}}$/i)) {{
-              // uid looks like a human name, not a UUID
-              val = uid + ' (' + val + ')';
+            const flowId = val;  // val is the UUID
+            if (flowsManifest && flowsManifest[flowId]) {{
+              // Show both flow name and UUID for clarity
+              val = flowsManifest[flowId] + ' (' + flowId + ')';
             }}
           }}
 
@@ -1140,9 +1165,11 @@ def main():
         sys.exit(1)
 
     # Accept both our envelope format {"metadata":..., "content":...} and raw flow JSON
+    metadata = {}
     if "content" in exported and "Actions" in (exported.get("content") or {}):
+        metadata  = exported.get("metadata") or {}
         content   = exported["content"]
-        flow_name = (exported.get("metadata") or {}).get("name") or flow_path.stem
+        flow_name = metadata.get("name") or flow_path.stem
     elif "Actions" in exported:
         content   = exported
         flow_name = flow_path.stem
@@ -1154,6 +1181,10 @@ def main():
         )
         sys.exit(1)
 
+    # Try to load flows manifest for flow name resolution
+    instance_id = metadata.get("instance_id")
+    flows_manifest = _load_flows_manifest(instance_id)
+
     nodes, edges, start_id = build_graph(content)
 
     if not nodes:
@@ -1161,7 +1192,7 @@ def main():
 
     # Render
     if args.format == "html":
-        output = to_html(nodes, edges, start_id, flow_name)
+        output = to_html(nodes, edges, start_id, flow_name, flows_manifest)
     elif args.format == "dot":
         output = to_dot(nodes, edges, start_id, flow_name)
     else:
