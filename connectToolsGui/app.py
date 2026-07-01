@@ -1979,16 +1979,6 @@ def page_flow_map(active_name: str, active_meta: dict):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Flow Charts Helper
-# ══════════════════════════════════════════════════════════════════════════════
-
-def _encode_zip_to_b64(zip_bytes: bytes) -> str:
-    """Encode ZIP bytes to base64 string for data URL."""
-    import base64
-    return base64.b64encode(zip_bytes).decode('utf-8')
-
-
-# ══════════════════════════════════════════════════════════════════════════════
 # Page: Flow Charts
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -2177,52 +2167,20 @@ def page_flow_charts(active_name: str, active_meta: dict):
 
                 status.update(label="✓ Charts generated", state="complete")
 
-                # Auto-download ZIP and show success
+                # Provide download
                 st.divider()
                 zip_buffer.seek(0)
                 ts = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
-                zip_filename = f"flow_charts_{ts}.zip"
-                zip_data = zip_buffer.getvalue()
 
-                # Store in session for download button
-                st.session_state["_flow_charts_zip"] = {
-                    "data": zip_data,
-                    "filename": zip_filename,
-                    "timestamp": ts
-                }
-
-                # Show download button
                 st.download_button(
                     "⬇ Download ZIP",
-                    data=zip_data,
-                    file_name=zip_filename,
+                    data=zip_buffer.getvalue(),
+                    file_name=f"flow_charts_{ts}.zip",
                     mime="application/zip",
                     key=f"download_flow_charts_zip_{ts}",
                     use_container_width=True,
                 )
-
-                # Auto-trigger download with JavaScript
-                auto_download_script = f"""
-                <script>
-                (function() {{
-                    // Create a hidden link and click it to trigger download
-                    const link = document.createElement('a');
-                    link.href = 'data:application/octet-stream;base64,{_encode_zip_to_b64(zip_data)}';
-                    link.download = '{zip_filename}';
-                    document.body.appendChild(link);
-
-                    // Add small delay to ensure DOM is ready
-                    setTimeout(function() {{
-                        link.click();
-                        document.body.removeChild(link);
-                        console.log('Auto-download triggered: {zip_filename}');
-                    }}, 100);
-                }})();
-                </script>
-                """
-                st.components.v1.html(auto_download_script, height=0)
-
-                st.success(f"✓ Generated {len(selected_names)} chart(s) — download should start automatically")
+                st.success(f"✓ Generated {len(selected_names)} chart(s) — click the button to download")
 
             except Exception as e:
                 status.update(label="Generation failed", state="error")
