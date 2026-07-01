@@ -155,40 +155,57 @@ def _param_detail(action):
     # Extract detailed info based on action type
     if t in ("SetAttributes", "SetContactAttributes"):
         attrs = p.get("Attributes") or {}
-        for key, val in list(attrs.items())[:5]:  # First 5 attributes
-            details[key] = val
+        if attrs:
+            for key, val in list(attrs.items())[:5]:  # First 5 attributes
+                details[key] = str(val)[:40]
+
     elif t in ("CheckAttribute", "CheckContactAttributes"):
         attr = p.get("Attribute") or p.get("AttributeToCheck")
         if attr:
-            details["Attribute"] = attr
-        # Try to get condition if available
+            details["Checking"] = attr
+        # Get condition operands (what values it's checking for)
         cond = p.get("Condition") or {}
         if cond.get("Operands"):
-            details["Values"] = ", ".join(str(v) for v in cond.get("Operands", [])[:3])
-    elif t == "InvokeFlowModule":
-        flow_id = p.get("FlowModuleId", "")
-        if flow_id:
-            details["Flow"] = _tail(flow_id)
-    elif t == "InvokeLambdaFunction":
-        arn = p.get("LambdaFunctionARN", "")
-        if arn:
-            details["Function"] = _tail(arn)
+            operands = cond.get("Operands", [])
+            details["Values"] = ", ".join(str(v) for v in operands[:3])
+
+    elif t == "GetUserInput":
+        text = p.get("Text")
+        if text:
+            details["Prompt"] = text[:80]
+
+    elif t == "MessageParticipant":
+        text = p.get("Text")
+        if text:
+            details["Message"] = text[:80]
+
     elif t == "SetQueue":
         queue_id = _nested(p, "Queue", "Id") or p.get("QueueId", "")
         if queue_id:
             details["Queue"] = _tail(queue_id)
-    elif t in ("TransferContactToQueue", "TransferContactToFlow"):
-        flow_id = p.get("ContactFlowId", "")
+
+    elif t == "TransferContactToQueue":
+        queue_id = p.get("QueueId", "")
+        if queue_id:
+            details["Transfer To"] = _tail(queue_id)
+
+    elif t in ("TransferContactToFlow", "InvokeFlowModule"):
+        flow_id = p.get("ContactFlowId") or p.get("FlowModuleId", "")
         if flow_id:
-            details["Target"] = _tail(flow_id)
-    elif t == "MessageParticipant":
-        text = p.get("Text")
-        if text:
-            details["Text"] = text[:60]
-    elif t == "GetUserInput":
-        text = p.get("Text")
-        if text:
-            details["Prompt"] = text[:60]
+            details["Flow"] = _tail(flow_id)
+
+    elif t == "InvokeLambdaFunction":
+        arn = p.get("LambdaFunctionARN", "")
+        if arn:
+            details["Function"] = _tail(arn)
+        timeout = p.get("TimeoutInSeconds")
+        if timeout:
+            details["Timeout"] = f"{timeout}s"
+
+    elif t == "ConnectParticipant":
+        reason = p.get("DisconnectReason")
+        if reason:
+            details["Reason"] = reason
 
     return details
 
