@@ -611,13 +611,20 @@ def to_html(nodes, edges, start_id, flow_name):
     updateLabel();
 
     function fit() {{ cy.fit(undefined, 40); updateLabel(); }}
-    function zoomBy(f) {{
-      cy.zoom({{ level: cy.zoom() * f, renderedPosition: {{ x: cy.width()/2, y: cy.height()/2 }} }});
+    function zoomBy(factor) {{
+      const currentZoom = cy.zoom();
+      const newZoom = currentZoom * factor;
+      cy.zoom(newZoom);
+      updateLabel();
     }}
 
-    document.getElementById('btn-zoom-in') .addEventListener('click', () => zoomBy(1.25));
-    document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(0.8));
-    document.getElementById('btn-reset')   .addEventListener('click', fit);
+    const btnZoomIn = document.getElementById('btn-zoom-in');
+    const btnZoomOut = document.getElementById('btn-zoom-out');
+    const btnReset = document.getElementById('btn-reset');
+
+    if (btnZoomIn) btnZoomIn.addEventListener('click', function(e) {{ e.preventDefault(); zoomBy(1.25); }});
+    if (btnZoomOut) btnZoomOut.addEventListener('click', function(e) {{ e.preventDefault(); zoomBy(0.8); }});
+    if (btnReset) btnReset.addEventListener('click', function(e) {{ e.preventDefault(); fit(); }});
     window.addEventListener('resize', fit);
 
     // ── Color panel ───────────────────────────────────────────────────────────
