@@ -152,6 +152,11 @@ def _param_detail(action):
     p = action.get("Parameters") or {}
     details = {}
 
+    # Debug: log what we're seeing
+    if t and p:
+        import sys
+        print(f"DEBUG _param_detail: Type={t}, ParameterKeys={list(p.keys())[:5]}", file=sys.stderr)
+
     # Extract detailed info based on action type
     if t in ("SetAttributes", "SetContactAttributes"):
         attrs = p.get("Attributes") or {}
@@ -688,7 +693,11 @@ def to_html(nodes, edges, start_id, flow_name):
       }}
 
       // Log to console for debugging
-      console.log('Block:', actionType, 'Params:', params, 'Raw:', rawAction);
+      let rawParamKeys = [];
+      if (rawAction.parameters) {{
+        rawParamKeys = Object.keys(rawAction.parameters);
+      }}
+      console.log('Block:', actionType, 'Params:', params, 'Raw Keys:', rawParamKeys, 'Full Raw:', rawAction);
 
       const firstLine = label.split('\\n')[0];
       nodeTitle.textContent = firstLine;
