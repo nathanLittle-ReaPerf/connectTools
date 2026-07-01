@@ -2112,6 +2112,9 @@ def page_flow_charts(active_name: str, active_meta: dict):
         st.info("No flows in cache. Build the flow map first.")
         return
 
+    # ── Sort flows alphabetically by name ──────────────────────────────────────
+    flows_data = sorted(flows_data, key=lambda f: f["name"].lower())
+
     st.markdown(f"**{len(flows_data)} flow(s) available**")
 
     # ── Flow selection ─────────────────────────────────────────────────────────
@@ -2124,22 +2127,39 @@ def page_flow_charts(active_name: str, active_meta: dict):
         if st.button("✗ Clear All"):
             st.session_state["selected_flows"] = {f["name"]: False for f in flows_data}
             st.rerun()
+    with col3:
+        search_term = st.text_input(
+            "🔍 Search flows",
+            placeholder="Type to filter by name…",
+            key="flow_search",
+            label_visibility="collapsed"
+        )
 
     # Initialize selected flows
     if "selected_flows" not in st.session_state:
         st.session_state["selected_flows"] = {f["name"]: False for f in flows_data}
 
+    # ── Filter flows by search term ────────────────────────────────────────────
+    filtered_flows = [
+        f for f in flows_data
+        if search_term.lower() in f["name"].lower()
+    ]
+
     # Display flow selection checkboxes
     st.markdown("### Select Flows")
-    for flow_info in flows_data:
-        flow_name = flow_info["name"]
-        flow_type = flow_info["type"]
-        checked = st.session_state["selected_flows"].get(flow_name, False)
-        st.session_state["selected_flows"][flow_name] = st.checkbox(
-            f"{flow_name} ({flow_type})",
-            value=checked,
-            key=f"flow_check_{flow_name}"
-        )
+    if not filtered_flows:
+        st.info(f"No flows match '{search_term}'")
+    else:
+        st.caption(f"Showing {len(filtered_flows)} of {len(flows_data)} flows")
+        for flow_info in filtered_flows:
+            flow_name = flow_info["name"]
+            flow_type = flow_info["type"]
+            checked = st.session_state["selected_flows"].get(flow_name, False)
+            st.session_state["selected_flows"][flow_name] = st.checkbox(
+                f"{flow_name} ({flow_type})",
+                value=checked,
+                key=f"flow_check_{flow_name}"
+            )
 
     # ── Generate button ────────────────────────────────────────────────────────
     selected_names = [name for name, checked in st.session_state["selected_flows"].items() if checked]
