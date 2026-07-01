@@ -601,30 +601,73 @@ def to_html(nodes, edges, start_id, flow_name):
     }});
 
     // ── Zoom controls ─────────────────────────────────────────────────────────
-    const fitZoom   = cy.zoom();
+    const initialZoom = cy.zoom();
     const zoomLabel = document.getElementById('zoom-label');
 
     function updateLabel() {{
-      zoomLabel.textContent = Math.round(cy.zoom() / fitZoom * 100) + '%';
+      const current = cy.zoom();
+      const pct = Math.round((current / initialZoom) * 100);
+      if (zoomLabel) zoomLabel.textContent = pct + '%';
     }}
+
     cy.on('zoom', updateLabel);
     updateLabel();
 
-    function fit() {{ cy.fit(undefined, 40); updateLabel(); }}
-    function zoomBy(factor) {{
-      const currentZoom = cy.zoom();
-      const newZoom = currentZoom * factor;
+    function fit() {{
+      cy.fit(null, 40);
+      setTimeout(updateLabel, 100);
+    }}
+
+    function zoomIn() {{
+      const newZoom = cy.zoom() * 1.25;
       cy.zoom(newZoom);
       updateLabel();
     }}
 
+    function zoomOut() {{
+      const newZoom = cy.zoom() * 0.8;
+      cy.zoom(newZoom);
+      updateLabel();
+    }}
+
+    // Attach button listeners with multiple fallback methods
+    document.addEventListener('DOMContentLoaded', function() {{
+      const btnZoomIn = document.getElementById('btn-zoom-in');
+      const btnZoomOut = document.getElementById('btn-zoom-out');
+      const btnReset = document.getElementById('btn-reset');
+
+      if (btnZoomIn) {{
+        btnZoomIn.onclick = zoomIn;
+        btnZoomIn.addEventListener('click', zoomIn);
+      }}
+      if (btnZoomOut) {{
+        btnZoomOut.onclick = zoomOut;
+        btnZoomOut.addEventListener('click', zoomOut);
+      }}
+      if (btnReset) {{
+        btnReset.onclick = fit;
+        btnReset.addEventListener('click', fit);
+      }}
+    }});
+
+    // Also attach immediately in case DOM is already ready
     const btnZoomIn = document.getElementById('btn-zoom-in');
     const btnZoomOut = document.getElementById('btn-zoom-out');
     const btnReset = document.getElementById('btn-reset');
 
-    if (btnZoomIn) btnZoomIn.addEventListener('click', function(e) {{ e.preventDefault(); zoomBy(1.25); }});
-    if (btnZoomOut) btnZoomOut.addEventListener('click', function(e) {{ e.preventDefault(); zoomBy(0.8); }});
-    if (btnReset) btnReset.addEventListener('click', function(e) {{ e.preventDefault(); fit(); }});
+    if (btnZoomIn) {{
+      btnZoomIn.onclick = zoomIn;
+      btnZoomIn.addEventListener('click', zoomIn);
+    }}
+    if (btnZoomOut) {{
+      btnZoomOut.onclick = zoomOut;
+      btnZoomOut.addEventListener('click', zoomOut);
+    }}
+    if (btnReset) {{
+      btnReset.onclick = fit;
+      btnReset.addEventListener('click', fit);
+    }}
+
     window.addEventListener('resize', fit);
 
     // ── Color panel ───────────────────────────────────────────────────────────
