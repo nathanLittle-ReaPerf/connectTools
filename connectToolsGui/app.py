@@ -1979,96 +1979,6 @@ def page_flow_map(active_name: str, active_meta: dict):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Flow Chart PDF Helper
-# ══════════════════════════════════════════════════════════════════════════════
-
-def _create_pdf_html(flow_name: str, nodes: dict, edges: list, start_id: str) -> str:
-    """Generate PDF-optimized HTML for Playwright (no header, optimized layout)."""
-    import json as json_module
-
-    elements = []
-    if start_id:
-        elements.append({"data": {"id": "START", "label": "Start", "ntype": "start"}})
-        elements.append({"data": {"id": "e_start", "source": "START", "target": _node_id(start_id), "label": ""}})
-
-    for uid, node in nodes.items():
-        nid = _node_id(uid)
-        label = node["label"]
-        if node.get("hint"):
-            label += "\n" + node["hint"]
-        ntype = ("terminal" if node.get("is_terminal") else "decision" if node.get("is_decision") else "default")
-        elements.append({"data": {"id": nid, "label": label, "ntype": ntype}})
-
-    for i, edge in enumerate(edges):
-        elements.append({"data": {"id": f"e{i}", "source": _node_id(edge["src"]), "target": _node_id(edge["dst"]), "label": edge["label"]}})
-
-    elements_json = json_module.dumps(elements, ensure_ascii=False)
-    safe_title = (flow_name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
-
-    return f"""<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>{safe_title}</title>
-<style>
-body {{ margin: 0; padding: 20px; background: white; font-family: Arial, sans-serif; }}
-#title {{ font-size: 18px; font-weight: bold; margin-bottom: 12px; color: #333; }}
-#cy {{ width: 100%; height: 700px; border: 1px solid #ddd; }}
-</style>
-</head>
-<body>
-<div id="title">{safe_title}</div>
-<div id="cy"></div>
-<script src="https://cdn.jsdelivr.net/npm/cytoscape@3/dist/cytoscape.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dagre@0.8.5/dist/dagre.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-<script>
-const cy = cytoscape({{
-  container: document.getElementById('cy'),
-  elements: {elements_json},
-  wheelSensitivity: 0.3,
-  style: [
-    {{ selector: 'node', style: {{
-      'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
-      'text-wrap': 'wrap', 'text-max-width': '140px',
-      'font-size': '10px', 'font-family': 'Arial',
-      'width': 'label', 'height': 'label', 'padding': '8px',
-      'shape': 'roundrectangle', 'border-width': 1,
-      'background-color': '#E3F2FD', 'border-color': '#90CAF9', 'color': '#333'
-    }} }},
-    {{ selector: 'node[ntype="decision"]', style: {{
-      'shape': 'diamond', 'text-max-width': '100px', 'padding': '16px',
-      'background-color': '#1565C0', 'border-color': '#0D47A1', 'color': 'white'
-    }} }},
-    {{ selector: 'node[ntype="terminal"]', style: {{
-      'shape': 'ellipse', 'background-color': '#B71C1C', 'border-color': '#7F0000', 'color': 'white'
-    }} }},
-    {{ selector: 'node[ntype="start"]', style: {{
-      'shape': 'ellipse', 'font-weight': 'bold',
-      'background-color': '#2E7D32', 'border-color': '#1B5E20', 'color': 'white'
-    }} }},
-    {{ selector: 'edge', style: {{
-      'label': 'data(label)', 'font-size': '8px', 'font-family': 'Arial',
-      'color': '#444', 'text-background-color': 'white', 'text-background-opacity': 0.9,
-      'text-background-padding': '2px', 'curve-style': 'bezier',
-      'target-arrow-shape': 'triangle', 'arrow-scale': 0.8,
-      'line-color': '#aaa', 'target-arrow-color': '#aaa', 'width': 1.5
-    }} }}
-  ],
-  layout: {{ name: 'dagre', rankDir: 'TB', nodeSep: 50, rankSep: 70, edgeSep: 15, padding: 30, animate: false, fit: true }}
-}});
-</script>
-</body>
-</html>"""
-
-
-def _node_id(uid: str) -> str:
-    """Sanitize action ID for use as HTML node ID (remove non-alphanumeric)."""
-    import re as re_module
-    return re_module.sub(r'[^a-zA-Z0-9_-]', '', str(uid))
-
-
-# ══════════════════════════════════════════════════════════════════════════════
 # Page: Flow Charts
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -2161,6 +2071,15 @@ def page_flow_charts(active_name: str, active_meta: dict):
                 key=f"flow_check_{flow_name}"
             )
 
+    # ── Export format selection ────────────────────────────────────────────────
+    st.markdown("### Export Format")
+    export_format = st.radio(
+        "Choose what to include in download:",
+        ["HTML only", "HTML + PNG (high DPI)"],
+        horizontal=True,
+        label_visibility="collapsed"
+    )
+
     # ── Generate button ────────────────────────────────────────────────────────
     selected_names = [name for name, checked in st.session_state["selected_flows"].items() if checked]
     generate_btn = st.button(
@@ -2212,33 +2131,35 @@ def page_flow_charts(active_name: str, active_meta: dict):
                             zf.writestr(html_filename, html_content)
                             st.caption(f"  ✓ HTML: {html_filename}")
 
-                            # Generate PDF from HTML using Playwright
-                            try:
-                                from playwright.sync_api import sync_playwright
+                            # Generate high-DPI PNG if requested
+                            if export_format == "HTML + PNG (high DPI)":
+                                try:
+                                    from playwright.sync_api import sync_playwright
 
-                                # Create PDF-optimized HTML (no header, sized for single page)
-                                pdf_html = _create_pdf_html(flow_name, nodes, edges, start_id)
+                                    with sync_playwright() as p:
+                                        # Use high-DPI device scale (2x = 192 DPI equivalent)
+                                        browser = p.chromium.launch(headless=True)
+                                        page = browser.new_page(
+                                            viewport={"width": 1600, "height": 1200},
+                                            device_scale_factor=2.0
+                                        )
+                                        page.set_content(html_content)
+                                        try:
+                                            page.wait_for_load_state("networkidle", timeout=10000)
+                                        except:
+                                            pass
+                                        page.wait_for_timeout(2000)
 
-                                with sync_playwright() as p:
-                                    browser = p.chromium.launch(headless=True)
-                                    page = browser.new_page(viewport={"width": 1100, "height": 850})
-                                    page.set_content(pdf_html)
-                                    page.wait_for_load_state('networkidle')
-                                    # Auto-fit to single page with margins
-                                    pdf_bytes = page.pdf(
-                                        format="A4",
-                                        margin={"top": "0.5in", "right": "0.5in", "bottom": "0.5in", "left": "0.5in"},
-                                        print_background=True
-                                    )
-                                    browser.close()
+                                        png_bytes = page.screenshot(full_page=True)
+                                        browser.close()
 
-                                pdf_filename = f"{flow_name}.pdf"
-                                zf.writestr(pdf_filename, pdf_bytes)
-                                st.caption(f"  ✓ PDF: {pdf_filename}")
-                            except ImportError:
-                                st.warning(f"  ⚠️ Playwright not installed; PDF skipped")
-                            except Exception as e:
-                                st.warning(f"  ⚠️ PDF generation failed: {str(e)}")
+                                    png_filename = f"{flow_name}.png"
+                                    zf.writestr(png_filename, png_bytes)
+                                    st.caption(f"  ✓ PNG (high DPI): {png_filename}")
+                                except ImportError:
+                                    st.warning(f"  ⚠️ Playwright not installed; PNG skipped")
+                                except Exception as e:
+                                    st.warning(f"  ⚠️ PNG generation failed: {str(e)}")
 
                         except Exception as e:
                             st.error(f"  ❌ Error processing {flow_name}: {str(e)}")
