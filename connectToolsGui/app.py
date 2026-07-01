@@ -452,6 +452,34 @@ def page_credentials():
         "instance and region settings are stored in `~/.connecttools/config.json`."
     )
 
+    # ── Auto-validate all profiles on first page load ──────────────────────────
+    profiles = load_profiles()
+    if profiles and "_creds_auto_checked" not in st.session_state:
+        st.session_state["_creds_auto_checked"] = True
+        with st.spinner("Validating credentials…"):
+            for profile_name in profiles:
+                vkey = f"validity_{profile_name}"
+                if vkey not in st.session_state:
+                    result = check_profile(profile_name)
+                    st.session_state[vkey] = result
+
+    # ── Validation summary ─────────────────────────────────────────────────────
+    if profiles:
+        valid_count = sum(1 for pname in profiles if st.session_state.get(f"validity_{pname}", (None,))[0] is True)
+        expired_count = sum(1 for pname in profiles if st.session_state.get(f"validity_{pname}", (None,))[0] is False)
+        unknown_count = sum(1 for pname in profiles if st.session_state.get(f"validity_{pname}", (None,))[0] is None)
+
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.metric("Valid", valid_count, delta=None)
+        with col2:
+            st.metric("Expired", expired_count, delta=None)
+        with col3:
+            st.metric("Unknown", unknown_count, delta=None)
+
+        if expired_count > 0:
+            st.warning("⚠️ Some credentials have expired. Refresh them below.", icon="⚠️")
+
     # ── Add / Refresh form ────────────────────────────────────────────────────
     if "paste_key" not in st.session_state:
         st.session_state["paste_key"] = 0
