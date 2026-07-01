@@ -520,7 +520,6 @@ def to_html(nodes, edges, start_id, flow_name):
     const cy = cytoscape({{
       container: document.getElementById('cy'),
       elements:  {elements_json},
-      wheelSensitivity: 0.3,
       style: [
         {{
           selector: 'node',
@@ -528,7 +527,7 @@ def to_html(nodes, edges, start_id, flow_name):
             'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
             'text-wrap': 'wrap', 'text-max-width': '160px',
             'font-size': '11px', 'font-family': 'Arial, sans-serif',
-            'width': 'label', 'height': 'label', 'padding': '10px',
+            'padding': '10px',
             'shape': 'roundrectangle', 'border-width': 1,
             'background-color': '#E3F2FD', 'border-color': '#90CAF9', 'color': '#333',
           }}
@@ -574,31 +573,41 @@ def to_html(nodes, edges, start_id, flow_name):
     }});
 
     // ── Minimap (for flows with 50+ blocks) ───────────────────────────────────
-    const nodeCount = cy.nodes().length;
-    if (nodeCount >= 50) {{
-      const minimap = cy.minimap({{
-        container: document.getElementById('minimap'),
-        width: 200,
-        height: 150,
-        nodeTip: true,
-        expansionFactor: 1.75,
-      }});
-      // Auto-show minimap for large flows
-      document.getElementById('minimap-container').classList.add('open');
-      document.getElementById('minimap-toggle').classList.add('active');
+    // Try to initialize minimap if plugin is loaded
+    try {{
+      const nodeCount = cy.nodes().length;
+      if (nodeCount >= 50 && typeof cy.minimap === 'function') {{
+        cy.minimap({{
+          container: document.getElementById('minimap'),
+          width: 200,
+          height: 150,
+          nodeTip: true,
+          expansionFactor: 1.75,
+        }});
+        // Auto-show minimap for large flows
+        document.getElementById('minimap-container').classList.add('open');
+        document.getElementById('minimap-toggle').classList.add('active');
+      }}
+    }} catch (e) {{
+      console.log('Minimap plugin not available:', e.message);
     }}
 
     // Minimap toggle
     const minimapToggle = document.getElementById('minimap-toggle');
     const minimapContainer = document.getElementById('minimap-container');
-    minimapToggle.addEventListener('click', () => {{
-      minimapContainer.classList.toggle('open');
-      minimapToggle.classList.toggle('active');
-    }});
-    document.getElementById('minimap-close').addEventListener('click', () => {{
-      minimapContainer.classList.remove('open');
-      minimapToggle.classList.remove('active');
-    }});
+    if (minimapToggle && minimapContainer) {{
+      minimapToggle.addEventListener('click', () => {{
+        minimapContainer.classList.toggle('open');
+        minimapToggle.classList.toggle('active');
+      }});
+      const minimapClose = document.getElementById('minimap-close');
+      if (minimapClose) {{
+        minimapClose.addEventListener('click', () => {{
+          minimapContainer.classList.remove('open');
+          minimapToggle.classList.remove('active');
+        }});
+      }}
+    }}
 
     // ── Zoom controls ─────────────────────────────────────────────────────────
     const initialZoom = cy.zoom();
