@@ -1144,65 +1144,6 @@ def to_dot(nodes, edges, start_id, flow_name):
     return "\n".join(lines)
 
 
-def to_svg(nodes, edges, start_id, flow_name, flows_manifest=None):
-    """Export flow as vector SVG using Cytoscape rendering via Playwright.
-
-    Renders the interactive Cytoscape diagram and exports it as scalable vector.
-    Requires Playwright (for headless browser rendering).
-    """
-    if flows_manifest is None:
-        flows_manifest = {}
-
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
-        print(
-            "Error: Playwright is required for SVG export. "
-            "Install with: pip install playwright",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-
-    # Generate HTML
-    html = to_html(nodes, edges, start_id, flow_name, flows_manifest)
-
-    # Render with Playwright and export SVG
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1600, "height": 1200})
-
-        # Load HTML
-        page.set_content(html)
-
-        # Wait for Cytoscape to render
-        page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(500)  # Extra time for layout
-
-        # Export SVG via JavaScript
-        try:
-            svg_data = page.evaluate("""() => {
-                if (!window.cy) {
-                    throw new Error('Cytoscape not initialized');
-                }
-                return cy.svg({full: true});
-            }""")
-        except Exception as e:
-            print(f"Error exporting SVG: {e}", file=sys.stderr)
-            svg_data = None
-
-        browser.close()
-
-    if not svg_data:
-        print(
-            "Error: failed to export SVG from Cytoscape. "
-            "Ensure the HTML rendered correctly.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-
-    return svg_data
-
-
 _MAN = """\
 NAME
     flow_to_chart.py — Convert an exported Amazon Connect contact flow to a flowchart
@@ -1261,7 +1202,7 @@ NOTES
 
 # ── Argument parsing ──────────────────────────────────────────────────────────
 
-DEFAULT_EXT = {"mermaid": ".md", "html": ".html", "dot": ".dot", "svg": ".svg"}
+DEFAULT_EXT = {"mermaid": ".md", "html": ".html", "dot": ".dot"}
 
 
 def parse_args():
@@ -1283,7 +1224,7 @@ examples:
     )
     p.add_argument("flow_file", metavar="FLOW_JSON",
                    help="Exported flow JSON (from export_flow.py, or raw flow content)")
-    p.add_argument("--format", choices=["mermaid", "html", "dot", "svg"], default="mermaid",
+    p.add_argument("--format", choices=["mermaid", "html", "dot"], default="mermaid",
                    help="Output format (default: mermaid)")
 
     out = p.add_mutually_exclusive_group()
@@ -1342,8 +1283,6 @@ def main():
     # Render
     if args.format == "html":
         output = to_html(nodes, edges, start_id, flow_name, flows_manifest)
-    elif args.format == "svg":
-        output = to_svg(nodes, edges, start_id, flow_name, flows_manifest)
     elif args.format == "dot":
         output = to_dot(nodes, edges, start_id, flow_name)
     else:

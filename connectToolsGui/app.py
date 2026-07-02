@@ -2087,12 +2087,7 @@ def page_flow_charts(active_name: str, active_meta: dict):
 
     # ── Export format selection ────────────────────────────────────────────────
     st.markdown("### Export Format")
-    export_format = st.radio(
-        "Choose what to include in download:",
-        ["HTML only", "HTML + SVG"],
-        horizontal=True,
-        label_visibility="collapsed"
-    )
+    export_format = "HTML only"  # Interactive HTML is best for flow charts
 
     # ── Generate button ────────────────────────────────────────────────────────
     selected_names = [name for name, checked in st.session_state["selected_flows"].items() if checked]
@@ -2117,8 +2112,8 @@ def page_flow_charts(active_name: str, active_meta: dict):
                 import zipfile
                 import tempfile
 
-                # Determine if we need ZIP (SVG export or multiple flows)
-                use_zip = (export_format == "HTML + SVG") or (len(selected_names) > 1)
+                # Determine if we need ZIP (multiple flows)
+                use_zip = len(selected_names) > 1
                 temp_dir = Path(tempfile.mkdtemp())
                 single_html = None  # Store single HTML if not using ZIP
 
@@ -2165,21 +2160,6 @@ def page_flow_charts(active_name: str, active_meta: dict):
                             else:
                                 single_html = (html_filename, html_content)  # Store for direct download
                             st.caption(f"  ✓ HTML: {html_filename}")
-
-                            # Generate SVG if requested
-                            if export_format == "HTML + SVG":
-                                try:
-                                    logger.info(f"Generating SVG for {flow_name}")
-                                    svg_content = ftc.to_svg(nodes, edges, start_id, flow_name)
-
-                                    svg_filename = f"{flow_name}.svg"
-                                    zf.writestr(svg_filename, svg_content)
-                                    st.caption(f"  ✓ SVG (vector): {svg_filename}")
-                                except ImportError:
-                                    st.warning(f"  ⚠️ Playwright not installed; SVG skipped")
-                                except Exception as e:
-                                    logger.error(f"SVG generation failed for {flow_name}: {str(e)}")
-                                    st.warning(f"  ⚠️ SVG generation failed: {str(e)}")
 
                         except Exception as e:
                             st.error(f"  ❌ Error processing {flow_name}: {str(e)}")
