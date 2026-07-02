@@ -243,14 +243,33 @@ table td, table th {
     border: 1px solid var(--border-glow) !important;
 }
 
-/* Hide cursor in selectbox input */
+/* Hide cursor in selectbox input - aggressive */
+[data-testid="stSelectbox"] input,
+[data-testid="stSelectbox"] input:focus,
+[data-testid="stSelectbox"] input::placeholder {
+    caret-color: transparent !important;
+    cursor: pointer !important;
+    color: var(--text-primary) !important;
+}
+
 [data-testid="stSelectbox"] input {
+    caret: none !important;
+}
+
+/* Hide text selection */
+[data-testid="stSelectbox"] input::selection {
+    background-color: transparent !important;
+    color: var(--text-primary) !important;
+}
+
+/* Even more aggressive - hide any visible cursor */
+[data-testid="stSelectbox"] [role="combobox"] {
     caret-color: transparent !important;
     cursor: pointer !important;
 }
 
-[data-testid="stSelectbox"] input::selection {
-    background-color: transparent !important;
+[data-testid="stSelectbox"] [role="combobox"]::after {
+    content: none !important;
 }
 
 /* Dropdown menu (open state) - use ul and li */
@@ -299,6 +318,11 @@ table td, table th {
     background-color: var(--bg-tertiary) !important;
     color: var(--text-primary) !important;
     border: 1px solid var(--border-glow) !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] input {
+    caret-color: transparent !important;
+    cursor: pointer !important;
 }
 
 [data-testid="stSidebar"] ul {
