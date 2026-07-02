@@ -222,10 +222,51 @@ table td, table th {
     border-radius: 0 !important;
 }
 
-/* ─── Selectbox dropdown ─── */
+/* ─── Selectbox and dropdown styling ─── */
 [data-testid="stSelectbox"] > div > div {
     background-color: var(--bg-tertiary) !important;
     color: var(--text-primary) !important;
+}
+
+/* Dropdown menu (open state) */
+[data-testid="stSelectbox"] [role="listbox"] {
+    background-color: var(--bg-tertiary) !important;
+    border: 1px solid var(--border-glow) !important;
+}
+
+[data-testid="stSelectbox"] [role="option"] {
+    background-color: var(--bg-tertiary) !important;
+    color: var(--text-primary) !important;
+}
+
+[data-testid="stSelectbox"] [role="option"]:hover {
+    background-color: rgba(0, 255, 136, 0.15) !important;
+    color: var(--accent-cyan) !important;
+}
+
+/* Profile dropdown in sidebar */
+[data-testid="stSidebar"] [data-testid="stSelectbox"] {
+    background-color: var(--bg-tertiary) !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] > div {
+    background-color: var(--bg-tertiary) !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="listbox"] {
+    background-color: var(--bg-tertiary) !important;
+    border: 1px solid var(--border-glow) !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="option"] {
+    background-color: var(--bg-tertiary) !important;
+    color: var(--text-primary) !important;
+    font-family: 'Courier New', monospace !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="option"]:hover {
+    background-color: rgba(0, 255, 136, 0.15) !important;
+    color: var(--accent-cyan) !important;
 }
 
 /* ─── Tabs ─── */
@@ -309,6 +350,24 @@ hr {
 /* ─── Sidebar sections ─── */
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
     color: var(--text-secondary);
+}
+
+/* ─── Sidebar collapse button ─── */
+[data-testid="stSidebar"] button {
+    color: var(--text-secondary) !important;
+    background-color: var(--bg-tertiary) !important;
+    border: 1px solid var(--border-glow) !important;
+}
+
+[data-testid="stSidebar"] button:hover {
+    background-color: rgba(0, 255, 136, 0.1) !important;
+    border-color: var(--accent-cyan) !important;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3) !important;
+}
+
+[data-testid="stSidebar"] button svg {
+    stroke: var(--text-secondary) !important;
+    fill: var(--text-secondary) !important;
 }
 
 /* ─── Remove rounded corners everywhere for that console feel ─── */
