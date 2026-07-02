@@ -498,9 +498,9 @@ hr {
     color: var(--text-secondary) !important;
 }
 
-/* ─── Remove rounded corners everywhere for that console feel ─── */
+/* ─── Slightly rounded corners for softer look ─── */
 * {
-    border-radius: 0 !important;
+    border-radius: 4px !important;
 }
 
 /* ─── Custom disk progress animation ─── */
