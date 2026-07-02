@@ -383,50 +383,52 @@ hr {
     color: var(--text-secondary);
 }
 
-/* ─── Sidebar collapse button - very aggressive styling ─── */
+/* ─── Sidebar collapse button - no box, just arrow ─── */
 [data-testid="stSidebar"] button {
-    color: var(--text-secondary) !important;
-    background-color: var(--bg-tertiary) !important;
-    border: 2px solid var(--border-glow) !important;
-    padding: 6px 12px !important;
-    border-radius: 0 !important;
+    background: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
     cursor: pointer !important;
     font-family: 'Courier New', monospace !important;
-    font-size: 18px !important;
+    font-size: 20px !important;
     font-weight: bold !important;
-    min-width: 32px !important;
-    height: 32px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
+    color: var(--text-secondary) !important;
+    line-height: 1 !important;
+    height: auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    display: inline-block !important;
+    box-shadow: none !important;
 }
 
-/* Hide the SVG icon completely */
-[data-testid="stSidebar"] button svg {
+/* Hide all SVG icons inside button */
+[data-testid="stSidebar"] button svg,
+[data-testid="stSidebar"] button svg * {
+    visibility: hidden !important;
+    width: 0 !important;
+    height: 0 !important;
     display: none !important;
 }
 
-/* Add text icon using ::before */
+/* Hide text inside button */
+[data-testid="stSidebar"] button span {
+    display: none !important;
+}
+
+/* Add clean arrow text */
 [data-testid="stSidebar"] button::before {
     content: "<<<" !important;
     color: var(--text-secondary) !important;
     font-family: 'Courier New', monospace !important;
-    font-size: 18px !important;
+    font-size: 20px !important;
     font-weight: bold !important;
-    letter-spacing: -2px !important;
-}
-
-[data-testid="stSidebar"] button:hover,
-[data-testid="stSidebar"] button:active {
-    background-color: rgba(0, 255, 136, 0.2) !important;
-    border-color: var(--accent-cyan) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.5) !important;
-    color: var(--accent-cyan) !important;
+    letter-spacing: -3px !important;
 }
 
 [data-testid="stSidebar"] button:hover::before {
     color: var(--accent-cyan) !important;
-    text-shadow: 0 0 8px rgba(0, 255, 255, 0.5) !important;
+    text-shadow: 0 0 10px rgba(0, 255, 255, 0.6) !important;
 }
 
 /* Top toolbar button area */
