@@ -900,7 +900,7 @@ def render_sidebar() -> tuple:
     profiles = load_profiles()
 
     with st.sidebar:
-        st.title("🔗 connectTools")
+        st.title("[>] connectTools")
         st.divider()
 
         # ── Active profile selector ───────────────────────────────────────────
@@ -972,17 +972,17 @@ def render_sidebar() -> tuple:
             key="nav",
             label_visibility="collapsed",
             format_func=lambda x: {
-                "Credentials": "🔑  Credentials",
-                "Contact Search": "🔎  Contact Search",
-                "Contact Investigator": "🔍  Contact Investigator",
-                "Contact Diff": "↔️  Contact Diff",
-                "Lambda Errors": "⚡  Lambda Errors",
-                "Flow Analyze": "🔬  Flow Analyze",
-                "Flow Check": "↔️  Flow Check",
-                "Flow Map": "🗺️  Flow Map",
-                "Flow Charts": "📊  Flow Charts",
-                "Flow Replay": "🎬  Flow Replay",
-                "Log Insights": "📈  Log Insights",
+                "Credentials": "[CFG] Credentials",
+                "Contact Search": "[SRC] Contact Search",
+                "Contact Investigator": "[INV] Contact Investigator",
+                "Contact Diff": "[CMP] Contact Diff",
+                "Lambda Errors": "[ERR] Lambda Errors",
+                "Flow Analyze": "[ANL] Flow Analyze",
+                "Flow Check": "[CHK] Flow Check",
+                "Flow Map": "[MAP] Flow Map",
+                "Flow Charts": "[CHT] Flow Charts",
+                "Flow Replay": "[RPL] Flow Replay",
+                "Log Insights": "[LOG] Log Insights",
             }.get(x, x),
         )
 
@@ -999,7 +999,7 @@ def render_sidebar() -> tuple:
 # ══════════════════════════════════════════════════════════════════════════════
 
 def page_credentials():
-    st.header("🔑 Credentials")
+    st.header("[CFG] Credentials")
     st.caption(
         "Paste the **Option 2** block from the AWS IAM Identity Center access portal "
         "to add or refresh a profile. Credentials are written to `~/.aws/credentials`; "
@@ -1412,7 +1412,7 @@ def _render_recordings(data: dict):
 
 
 def page_contact_investigator(active_name: str, active_meta: dict):
-    st.header("🔍 Contact Investigator")
+    st.header("[INV] Contact Investigator")
 
     if not active_name:
         st.warning("Select or add a profile in the sidebar first.")
@@ -1641,7 +1641,7 @@ def _endpoint_str(ep) -> str:
 # ══════════════════════════════════════════════════════════════════════════════
 
 def page_contact_search(active_name: str, active_meta: dict):
-    st.header("🔎 Contact Search")
+    st.header("[SRC] Contact Search")
 
     if not active_name:
         st.warning("Select or add a profile in the sidebar first.")
@@ -1825,7 +1825,7 @@ def _diff_table(rows, show_all: bool = True):
 
 
 def page_contact_diff(active_name: str, active_meta: dict):
-    st.header("↔️ Contact Diff")
+    st.header("[CMP] Contact Diff")
     st.caption("Compare two contacts field-by-field: core metadata, attributes, and Contact Lens.")
 
     if not active_name:
@@ -1982,7 +1982,7 @@ def _render_error_group(error_type, errs, show_contact_ids, active_name, nav_key
 
 
 def page_lambda_errors(active_name: str, active_meta: dict):
-    st.header("⚡ Lambda Errors")
+    st.header("[ERR] Lambda Errors")
     st.caption("Aggregate Lambda errors from CloudWatch logs. "
                "Connect flow logs show which contacts were affected.")
 
@@ -2099,7 +2099,7 @@ def page_lambda_errors(active_name: str, active_meta: dict):
 # ══════════════════════════════════════════════════════════════════════════════
 
 def page_flow_analyze(active_name: str, active_meta: dict):
-    st.header("🔬 Flow Analyze")
+    st.header("[ANL] Flow Analyze")
     st.caption("Scan for configuration errors and optimization suggestions.")
 
     if not active_name:
@@ -2254,7 +2254,7 @@ def page_flow_analyze(active_name: str, active_meta: dict):
 # ══════════════════════════════════════════════════════════════════════════════
 
 def page_flow_check():
-    st.header("↔️ Flow Check")
+    st.header("[CHK] Flow Check")
     st.caption(
         "Compare flows across regions and AWS accounts. Verify parity with quick hash comparison, "
         "detailed block-level diffs, or full inventory scans. Export results as CSV or JSON."
@@ -2370,7 +2370,7 @@ def page_flow_check():
 # ══════════════════════════════════════════════════════════════════════════════
 
 def page_flow_map(active_name: str, active_meta: dict):
-    st.header("🗺️ Flow Map")
+    st.header("[MAP] Flow Map")
     st.caption(
         "Build a complete local cache of all flows in the instance. Maps attributes, Lambda functions, "
         "DTMF inputs, and staffing checks. Generated files power Flow Replay and scenario building."
@@ -2537,7 +2537,7 @@ def page_flow_map(active_name: str, active_meta: dict):
 # ══════════════════════════════════════════════════════════════════════════════
 
 def page_flow_charts(active_name: str, active_meta: dict):
-    st.header("📊 Flow Charts")
+    st.header("[CHT] Flow Charts")
     st.caption(
         "Convert cached flows to HTML and PDF diagrams. Select flows, generate charts, and download as a ZIP file."
     )
@@ -2754,7 +2754,7 @@ def page_flow_charts(active_name: str, active_meta: dict):
 # ══════════════════════════════════════════════════════════════════════════════
 
 def page_flow_replay(active_name: str, active_meta: dict):
-    st.header("🎬 Flow Replay")
+    st.header("[RPL] Flow Replay")
     st.caption(
         "Visualize the exact path a real contact took through your flows. "
         "Pulls CloudWatch flow logs, reconstructs the scenario, and renders "
@@ -3141,7 +3141,7 @@ def _list_queries() -> list[Path]:
 
 
 def page_log_insights(active_name: str, active_meta: dict):
-    st.header("📊 Log Insights")
+    st.header("[LOG] Log Insights")
 
     if not active_name:
         st.warning("Select or add a profile in the sidebar first.")
