@@ -384,19 +384,36 @@ hr {
 }
 
 /* ─── Sidebar collapse button - very aggressive styling ─── */
-[data-testid="stSidebar"] button,
-[data-testid="stSidebar"] button * {
+[data-testid="stSidebar"] button {
     color: var(--text-secondary) !important;
     background-color: var(--bg-tertiary) !important;
     border: 2px solid var(--border-glow) !important;
-    display: block !important;
-}
-
-[data-testid="stSidebar"] button {
-    padding: 8px 12px !important;
+    padding: 6px 12px !important;
     border-radius: 0 !important;
     cursor: pointer !important;
     font-family: 'Courier New', monospace !important;
+    font-size: 18px !important;
+    font-weight: bold !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* Hide the SVG icon completely */
+[data-testid="stSidebar"] button svg {
+    display: none !important;
+}
+
+/* Add text icon using ::before */
+[data-testid="stSidebar"] button::before {
+    content: "<<<" !important;
+    color: var(--text-secondary) !important;
+    font-family: 'Courier New', monospace !important;
+    font-size: 18px !important;
+    font-weight: bold !important;
+    letter-spacing: -2px !important;
 }
 
 [data-testid="stSidebar"] button:hover,
@@ -404,13 +421,12 @@ hr {
     background-color: rgba(0, 255, 136, 0.2) !important;
     border-color: var(--accent-cyan) !important;
     box-shadow: 0 0 15px rgba(0, 255, 255, 0.5) !important;
+    color: var(--accent-cyan) !important;
 }
 
-[data-testid="stSidebar"] button svg {
-    stroke: var(--text-secondary) !important;
-    fill: var(--text-secondary) !important;
-    width: 24px !important;
-    height: 24px !important;
+[data-testid="stSidebar"] button:hover::before {
+    color: var(--accent-cyan) !important;
+    text-shadow: 0 0 8px rgba(0, 255, 255, 0.5) !important;
 }
 
 /* Top toolbar button area */
