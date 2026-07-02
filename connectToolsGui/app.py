@@ -2089,7 +2089,7 @@ def page_flow_charts(active_name: str, active_meta: dict):
     st.markdown("### Export Format")
     export_format = st.radio(
         "Choose what to include in download:",
-        ["HTML only", "HTML + PNG (high DPI)"],
+        ["HTML only", "HTML + SVG"],
         horizontal=True,
         label_visibility="collapsed"
     )
@@ -2117,8 +2117,8 @@ def page_flow_charts(active_name: str, active_meta: dict):
                 import zipfile
                 import tempfile
 
-                # Determine if we need ZIP (PNG export or multiple flows)
-                use_zip = (export_format == "HTML + PNG (high DPI)") or (len(selected_names) > 1)
+                # Determine if we need ZIP (SVG export or multiple flows)
+                use_zip = (export_format == "HTML + SVG") or (len(selected_names) > 1)
                 temp_dir = Path(tempfile.mkdtemp())
                 single_html = None  # Store single HTML if not using ZIP
 
@@ -2166,35 +2166,20 @@ def page_flow_charts(active_name: str, active_meta: dict):
                                 single_html = (html_filename, html_content)  # Store for direct download
                             st.caption(f"  ✓ HTML: {html_filename}")
 
-                            # Generate high-DPI PNG if requested
-                            if export_format == "HTML + PNG (high DPI)":
+                            # Generate SVG if requested
+                            if export_format == "HTML + SVG":
                                 try:
-                                    from playwright.sync_api import sync_playwright
+                                    logger.info(f"Generating SVG for {flow_name}")
+                                    svg_content = ftc.to_svg(nodes, edges, start_id, flow_name)
 
-                                    with sync_playwright() as p:
-                                        # Use high-DPI device scale (2x = 192 DPI equivalent)
-                                        browser = p.chromium.launch(headless=True)
-                                        page = browser.new_page(
-                                            viewport={"width": 1600, "height": 1200},
-                                            device_scale_factor=2.0
-                                        )
-                                        page.set_content(html_content)
-                                        try:
-                                            page.wait_for_load_state("networkidle", timeout=10000)
-                                        except:
-                                            pass
-                                        page.wait_for_timeout(2000)
-
-                                        png_bytes = page.screenshot(full_page=True)
-                                        browser.close()
-
-                                    png_filename = f"{flow_name}.png"
-                                    zf.writestr(png_filename, png_bytes)
-                                    st.caption(f"  ✓ PNG (high DPI): {png_filename}")
+                                    svg_filename = f"{flow_name}.svg"
+                                    zf.writestr(svg_filename, svg_content)
+                                    st.caption(f"  ✓ SVG (vector): {svg_filename}")
                                 except ImportError:
-                                    st.warning(f"  ⚠️ Playwright not installed; PNG skipped")
+                                    st.warning(f"  ⚠️ Playwright not installed; SVG skipped")
                                 except Exception as e:
-                                    st.warning(f"  ⚠️ PNG generation failed: {str(e)}")
+                                    logger.error(f"SVG generation failed for {flow_name}: {str(e)}")
+                                    st.warning(f"  ⚠️ SVG generation failed: {str(e)}")
 
                         except Exception as e:
                             st.error(f"  ❌ Error processing {flow_name}: {str(e)}")
