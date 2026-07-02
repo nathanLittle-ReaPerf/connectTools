@@ -35,43 +35,63 @@ def _load_flows_manifest(instance_id: str = None) -> dict:
 # ── Action type metadata ──────────────────────────────────────────────────────
 
 TYPE_LABELS = {
-    "MessageParticipant":       "Play Message",
-    "CheckAttribute":           "Check Attribute",
-    "CheckContactAttributes":   "Check Attribute",
-    "GetUserInput":             "Get Input",
-    "SetQueue":                 "Set Queue",
-    "TransferContactToQueue":   "Transfer to Queue",
-    "DisconnectParticipant":    "Disconnect",
-    "InvokeLambdaFunction":     "Lambda",
-    "InvokeFlowModule":         "Invoke Flow",
-    "SetAttributes":            "Set Attribute",
-    "UpdateContactAttributes":  "Update Attribute",
-    "CheckHoursOfOperation":    "Check Hours",
-    "SetLoggingBehavior":       "Set Logging",
-    "UpdateContactData":        "Update Contact",
-    "SetRecordingBehavior":     "Set Recording",
-    "CreateTask":               "Create Task",
-    "SetContactFlow":           "Set Flow",
-    "TransferContactToFlow":    "Transfer to Flow",
-    "EndFlowExecution":         "End Flow",
-    "HoldParticipantConnection": "Hold",
-    "ResumeContactRecording":   "Resume Recording",
-    "StopContactRecording":     "Stop Recording",
-    "SuspendContactRecording":  "Suspend Recording",
-    "StartMediaStreaming":      "Start Streaming",
-    "StopMediaStreaming":       "Stop Streaming",
-    "AssignContactCategory":    "Assign Category",
-    "UpdateContactSchedule":    "Update Schedule",
-    "SendNotification":         "Send Notification",
+    "MessageParticipant":         "Play Message",
+    "PlayMessage":                "Play Message",
+    "CheckAttribute":             "Check Attribute",
+    "CheckContactAttributes":     "Check Attribute",
+    "Compare":                    "Compare",
+    "GetUserInput":               "Get Input",
+    "GetParticipantInput":        "Get Input",
+    "SetQueue":                   "Set Queue",
+    "TransferContactToQueue":     "Transfer to Queue",
+    "DisconnectParticipant":      "Disconnect",
+    "InvokeLambdaFunction":       "Lambda",
+    "InvokeFlowModule":           "Invoke Flow",
+    "SetAttributes":              "Set Attribute",
+    "SetContactAttributes":       "Set Attribute",
+    "UpdateContactAttributes":    "Update Attribute",
+    "UpdateContactData":          "Update Contact",
+    "CheckHoursOfOperation":      "Check Hours",
+    "CheckStaffing":              "Check Staffing",
+    "CheckStaffingStatus":        "Check Staffing",
+    "SetLoggingBehavior":         "Set Logging",
+    "UpdateFlowLoggingBehavior":  "Set Logging",
+    "SetRecordingBehavior":       "Set Recording",
+    "StartContactRecording":      "Start Recording",
+    "StopContactRecording":       "Stop Recording",
+    "ResumeContactRecording":     "Resume Recording",
+    "SuspendContactRecording":    "Suspend Recording",
+    "CreateTask":                 "Create Task",
+    "SetContactFlow":             "Set Flow",
+    "TransferContactToFlow":      "Transfer to Flow",
+    "TransferToFlow":             "Transfer to Flow",
+    "EndFlowExecution":           "End Flow",
+    "HoldParticipantConnection":  "Hold",
+    "LoopPrompt":                 "Loop",
+    "Loop":                       "Loop",
+    "StartMediaStreaming":        "Start Streaming",
+    "StopMediaStreaming":         "Stop Streaming",
+    "AssignContactCategory":      "Assign Category",
+    "UpdateContactSchedule":      "Update Schedule",
+    "SendNotification":           "Send Notification",
+    "UpdateContactRoutingCriteria": "Update Routing",
+    "UpdateContactEventHooks":    "Update Hooks",
+    "ConnectParticipant":         "Connect",
+    "TransferParticipantToThirdParty": "Transfer 3rd Party",
 }
 
 # Diamond shape in charts — actions that branch on a condition
 DECISION_TYPES = {
     "CheckAttribute",
     "CheckContactAttributes",
+    "Compare",
     "GetUserInput",
+    "GetParticipantInput",
     "CheckHoursOfOperation",
+    "CheckStaffing",
     "CheckStaffingStatus",
+    "LoopPrompt",
+    "Loop",
 }
 
 # Terminal shape — actions that end or hand off the contact
@@ -163,36 +183,45 @@ def _param_hint(action):
 
 
 def _param_detail(action):
-    """Extract detailed parameter info for the info panel."""
+    """Extract detailed parameter info for the info panel. Consistent across all block types."""
     t = action.get("Type", "")
     p = action.get("Parameters") or {}
     details = {}
 
-    # Extract detailed info based on action type
+    # ── Attribute operations ──────────────────────────────────────────────────
     if t in ("SetAttributes", "SetContactAttributes", "UpdateContactAttributes"):
         attrs = p.get("Attributes") or {}
         if attrs:
-            for key, val in list(attrs.items())[:5]:  # First 5 attributes
+            for key, val in list(attrs.items())[:5]:
                 details[key] = str(val)[:40]
 
+    # ── Attribute checking ────────────────────────────────────────────────────
     elif t in ("CheckAttribute", "CheckContactAttributes", "Compare"):
         attr = p.get("Attribute") or p.get("AttributeToCheck")
         if attr:
-            details["Checking"] = str(attr)
-        # Try different field names for comparison values
+            details["Attribute"] = str(attr)
         comp_val = p.get("ComparisonValue") or p.get("Condition")
         if comp_val:
-            val_str = str(comp_val) if comp_val else ""
+            val_str = str(comp_val)
             details["Value"] = val_str[:40] if len(val_str) > 40 else val_str
 
-    elif t == "GetUserInput":
-        text = p.get("Text")
+    # ── User/Participant input ────────────────────────────────────────────────
+    elif t in ("GetUserInput", "GetParticipantInput"):
+        # Get the prompt text (try multiple field names)
+        text = (p.get("Text") or
+                p.get("Prompt") or
+                p.get("Media") or
+                p.get("SSML") or "")
         if text:
             text_str = str(text)
             details["Prompt"] = text_str[:80] if len(text_str) > 80 else text_str
+        # Get max inputs if present
+        max_inputs = p.get("MaxDigits") or p.get("MaxRetries")
+        if max_inputs:
+            details["Max"] = str(max_inputs)
 
-    elif t == "MessageParticipant":
-        # Try different field names for message content
+    # ── Message/Media playback ────────────────────────────────────────────────
+    elif t in ("MessageParticipant", "PlayMessage"):
         text = (p.get("Text") or
                 p.get("Media") or
                 p.get("SSML") or "")
@@ -200,6 +229,7 @@ def _param_detail(action):
             text_str = str(text)
             details["Message"] = text_str[:80] if len(text_str) > 80 else text_str
 
+    # ── Queue operations ──────────────────────────────────────────────────────
     elif t == "SetQueue":
         queue_id = _nested(p, "Queue", "Id") or p.get("QueueId", "")
         if queue_id:
@@ -208,56 +238,116 @@ def _param_detail(action):
     elif t == "TransferContactToQueue":
         queue_id = p.get("QueueId", "")
         if queue_id:
-            details["Transfer To"] = _tail(queue_id)
+            details["Queue"] = _tail(queue_id)
 
+    # ── Flow transfer/invocation ──────────────────────────────────────────────
     elif t in ("TransferContactToFlow", "TransferToFlow", "InvokeFlowModule"):
-        # Try various field names for flow ID
         flow_id = (p.get("ContactFlowId") or
                    p.get("FlowModuleId") or
                    p.get("FlowId") or "")
         if flow_id:
-            # Use the UUID or name
-            flow_name = _tail(flow_id)
-            details["Target"] = flow_name
+            details["Target"] = _tail(flow_id)
 
+    # ── Lambda invocation ─────────────────────────────────────────────────────
     elif t == "InvokeLambdaFunction":
-        # Try various field names for Lambda ARN
         arn = (p.get("LambdaFunctionARN") or
                p.get("FunctionArn") or
                p.get("FunctionARN") or "")
         if arn:
             details["Function"] = _tail(arn)
-
-        # Try different field names for timeout
         timeout = (p.get("InvocationTimeLimitSeconds") or
                    p.get("TimeoutInSeconds"))
         if timeout:
             details["Timeout"] = f"{timeout}s"
-
-        # Try various field names for invocation attributes/payload
         inv_attrs = (p.get("LambdaInvocationAttributes") or
                      p.get("InvocationRequest") or
                      p.get("Payload") or
                      p.get("RequestTemplate") or "")
         if inv_attrs:
-            # Try to parse if it's a JSON string
             if isinstance(inv_attrs, str):
                 try:
                     inv_dict = json.loads(inv_attrs)
-                    # Show key parameters
                     keys = list(inv_dict.keys())[:3]
                     details["Attributes"] = ", ".join(keys)
                 except:
-                    attr_str = inv_attrs
-                    details["Attributes"] = attr_str[:40] if len(attr_str) > 40 else attr_str
+                    attr_str = inv_attrs[:40] if len(inv_attrs) > 40 else inv_attrs
+                    details["Attributes"] = attr_str
             else:
                 attr_str = str(inv_attrs)
                 details["Attributes"] = attr_str[:100] if len(attr_str) > 100 else attr_str
 
+    # ── Loop handling ─────────────────────────────────────────────────────────
+    elif t in ("LoopPrompt", "Loop"):
+        max_attempts = (p.get("LoopCount") or
+                       p.get("MaxRetries") or
+                       p.get("MaxAttempts") or "")
+        if max_attempts:
+            details["Max Attempts"] = str(max_attempts)
+        # Get conditions if present
+        conditions = p.get("LoopConditions") or []
+        if conditions:
+            details["Conditions"] = f"{len(conditions)} condition(s)"
+
+    # ── Hours of operation ────────────────────────────────────────────────────
+    elif t == "CheckHoursOfOperation":
+        hoo_id = p.get("HoursOfOperationId", "")
+        if hoo_id:
+            details["Hours ID"] = _tail(hoo_id)
+
+    # ── Staffing check ────────────────────────────────────────────────────────
+    elif t in ("CheckStaffing", "CheckStaffingStatus"):
+        queue_id = p.get("QueueId", "")
+        if queue_id:
+            details["Queue"] = _tail(queue_id)
+
+    # ── Contact operations ────────────────────────────────────────────────────
     elif t == "ConnectParticipant":
         reason = p.get("DisconnectReason")
         if reason:
             details["Reason"] = reason
+
+    elif t == "UpdateContactData":
+        attributes = p.get("Attributes") or {}
+        if attributes:
+            for key in list(attributes.keys())[:3]:
+                details[key] = str(attributes[key])[:40]
+
+    # ── Recording control ────────────────────────────────────────────────────
+    elif t in ("SetRecordingBehavior", "StartContactRecording", "StopContactRecording"):
+        recording_behavior = p.get("RecordingBehaviorType") or p.get("Behavior") or ""
+        if recording_behavior:
+            details["Behavior"] = str(recording_behavior)
+
+    # ── Task creation ────────────────────────────────────────────────────────
+    elif t == "CreateTask":
+        task_flow = p.get("TaskFlowId", "")
+        if task_flow:
+            details["Flow"] = _tail(task_flow)
+        title = p.get("Title", "")
+        if title:
+            title_str = str(title)
+            details["Title"] = title_str[:40] if len(title_str) > 40 else title_str
+
+    # ── Category assignment ──────────────────────────────────────────────────
+    elif t == "AssignContactCategory":
+        categories = p.get("Categories") or []
+        if categories:
+            cat_str = ", ".join(str(c)[:20] for c in categories[:3])
+            details["Categories"] = cat_str
+
+    # ── Hold/Streaming ──────────────────────────────────────────────────────
+    elif t in ("HoldParticipantConnection", "StartMediaStreaming", "StopMediaStreaming"):
+        # These typically have minimal parameters
+        pass
+
+    # ── Default: show first 3 params if any ────────────────────────────────
+    else:
+        if p:
+            for key in list(p.keys())[:3]:
+                val = p[key]
+                val_str = str(val)[:40] if val else ""
+                if val_str:
+                    details[key] = val_str
 
     return details
 
