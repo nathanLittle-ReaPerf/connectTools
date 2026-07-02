@@ -345,8 +345,22 @@ code, pre {
 }
 
 /* ─── Expander ─── */
+[data-testid="stExpander"] {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
 [data-testid="stExpander"] button {
     color: var(--text-secondary) !important;
+    background-color: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+[data-testid="stExpander"] button:hover {
+    background-color: transparent !important;
+    border: none !important;
 }
 
 /* ─── Status container ─── */
@@ -821,7 +835,7 @@ def render_sidebar() -> tuple:
             default_idx  = options.index(last) if last in options else 0
 
             selected = st.selectbox(
-                "Active profile",
+                "Active Profile",
                 options=options,
                 index=default_idx,
                 format_func=lambda k: display_map[k],
