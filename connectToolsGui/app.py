@@ -559,6 +559,25 @@ hr {
     border-left-color: transparent !important;
     box-shadow: inset 0 0 8px rgba(0, 255, 136, 0.2) !important;
 }
+
+/* ─── Header activity indicator (tab title area) ─── */
+[data-testid="stHeader"] {
+    position: relative;
+}
+
+/* Progress bar styling for actual progress tracking */
+[data-testid="stProgress"] {
+    background-color: var(--bg-tertiary) !important;
+}
+
+[data-testid="stProgress"] > div > div {
+    background-color: var(--border-glow) !important;
+    box-shadow: 0 0 10px rgba(0, 255, 136, 0.5) !important;
+}
+
+[data-testid="stProgress"] > div > div > div {
+    background-color: var(--border-glow) !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
