@@ -349,6 +349,7 @@ code, pre {
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
+    cursor: pointer !important;
 }
 
 [data-testid="stExpander"] button {
@@ -356,11 +357,13 @@ code, pre {
     background-color: transparent !important;
     border: none !important;
     padding: 0 !important;
+    cursor: pointer !important;
 }
 
 [data-testid="stExpander"] button:hover {
     background-color: transparent !important;
     border: none !important;
+    cursor: pointer !important;
 }
 
 /* ─── Status container ─── */
