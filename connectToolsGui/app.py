@@ -243,6 +243,16 @@ table td, table th {
     border: 1px solid var(--border-glow) !important;
 }
 
+/* Hide cursor in selectbox input */
+[data-testid="stSelectbox"] input {
+    caret-color: transparent !important;
+    cursor: pointer !important;
+}
+
+[data-testid="stSelectbox"] input::selection {
+    background-color: transparent !important;
+}
+
 /* Dropdown menu (open state) - use ul and li */
 [data-testid="stSelectbox"] ul {
     background-color: var(--bg-tertiary) !important;
