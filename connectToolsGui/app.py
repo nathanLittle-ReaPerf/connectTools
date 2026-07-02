@@ -867,7 +867,7 @@ def render_sidebar() -> tuple:
             active_meta = {}
         else:
             options      = list(profiles.keys())
-            display_map  = {k: f"{_status_badge(k)}  {v['display_name']}" for k, v in profiles.items()}
+            display_map  = {k: f"{_status_badge(k)}  {v['display_name']}     " for k, v in profiles.items()}
             last         = get_last_profile()
             default_idx  = options.index(last) if last in options else 0
 
