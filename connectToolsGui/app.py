@@ -239,11 +239,21 @@ table td, table th {
 
 /* ─── Selectbox and dropdown styling ─── */
 [data-testid="stSelectbox"] {
-    background-color: var(--bg-tertiary) !important;
+    background-color: transparent !important;
+    border: none !important;
 }
 
+/* Label styling - no background/border */
+[data-testid="stSelectbox"] label {
+    background-color: transparent !important;
+    border: none !important;
+    color: var(--text-secondary) !important;
+    margin-bottom: 8px !important;
+}
+
+/* Only the input box has border */
 [data-testid="stSelectbox"] > div {
-    background-color: var(--bg-tertiary) !important;
+    background-color: transparent !important;
 }
 
 [data-testid="stSelectbox"] > div > div {
@@ -313,14 +323,19 @@ table td, table th {
     color: var(--accent-cyan) !important;
 }
 
-/* Profile dropdown in sidebar - be very specific */
+/* Profile dropdown in sidebar - transparent outer, bordered input */
 [data-testid="stSidebar"] [data-testid="stSelectbox"] {
-    background-color: var(--bg-tertiary) !important;
+    background-color: transparent !important;
+    border: none !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] label {
+    background-color: transparent !important;
+    border: none !important;
 }
 
 [data-testid="stSidebar"] [data-testid="stSelectbox"] > div {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
+    background-color: transparent !important;
 }
 
 [data-testid="stSidebar"] [data-testid="stSelectbox"] > div > div {
