@@ -106,18 +106,13 @@ html, body {
     border-bottom: 2px solid var(--border-glow);
 }
 
-/* Hide the activity indicator dots/spinner next to Deploy */
+/* Style the activity indicator in header to match spinners */
 [data-testid="stHeader"] [class*="spinner"],
 [data-testid="stHeader"] [class*="activity"],
-[data-testid="stHeader"] svg[class*="spinner"],
-.stAppRunningStatus {
-    display: none !important;
-    visibility: hidden !important;
-}
-
-/* Alternative - hide any animated elements in header */
-[data-testid="stHeader"] > div > div > div {
-    opacity: 0 !important;
+[data-testid="stHeader"] svg {
+    color: var(--border-glow) !important;
+    stroke: var(--border-glow) !important;
+    fill: var(--border-glow) !important;
 }
 
 [data-testid="stDecoration"] {
