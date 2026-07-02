@@ -65,6 +65,325 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# ── Dark hacker theme CSS injection ───────────────────────────────────────────
+st.markdown("""
+<style>
+/* ─── Base colors ─── */
+:root {
+    --bg-primary: #0a0e27;
+    --bg-secondary: #1a1f3a;
+    --bg-tertiary: #252d47;
+    --text-primary: #00ff88;
+    --text-secondary: #88ffcc;
+    --text-muted: #4a7c59;
+    --accent-cyan: #00ffff;
+    --accent-purple: #bb86fc;
+    --accent-red: #ff4444;
+    --border-glow: #00ff88;
+}
+
+/* ─── Main app background ─── */
+[data-testid="stAppViewContainer"] {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+[data-testid="stSidebar"] {
+    background-color: var(--bg-secondary);
+    border-right: 2px solid var(--border-glow);
+    box-shadow: inset -4px 0 12px rgba(0, 255, 136, 0.1);
+}
+
+/* ─── Header/Top section ─── */
+[data-testid="stHeader"] {
+    background-color: var(--bg-secondary) !important;
+    border-bottom: 2px solid var(--border-glow);
+}
+
+[data-testid="stDecoration"] {
+    background-color: var(--bg-secondary) !important;
+}
+
+/* ─── Main content area ─── */
+.main {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+/* ─── Headers ─── */
+h1, h2, h3, h4, h5, h6 {
+    color: var(--text-secondary) !important;
+    text-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+    font-family: 'Courier New', monospace !important;
+    letter-spacing: 0.05em;
+}
+
+h1 {
+    border-bottom: 2px solid var(--border-glow);
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+}
+
+/* ─── Text and paragraphs ─── */
+p, span, div {
+    color: var(--text-primary);
+}
+
+/* ─── Input fields ─── */
+input, textarea, [data-testid="stSelectbox"], [data-testid="stNumberInput"] {
+    background-color: var(--bg-tertiary) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-glow) !important;
+    border-radius: 0 !important;
+    font-family: 'Courier New', monospace !important;
+    box-shadow: inset 0 0 8px rgba(0, 255, 136, 0.1);
+}
+
+input:focus, textarea:focus {
+    border-color: var(--accent-cyan) !important;
+    box-shadow: inset 0 0 12px rgba(0, 255, 255, 0.2), 0 0 8px rgba(0, 255, 255, 0.3) !important;
+}
+
+/* ─── Buttons ─── */
+button, [data-testid="baseButton-primary"], [data-testid="baseButton-secondary"] {
+    background-color: var(--bg-tertiary) !important;
+    color: var(--text-secondary) !important;
+    border: 1px solid var(--accent-cyan) !important;
+    border-radius: 0 !important;
+    font-family: 'Courier New', monospace !important;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: all 0.2s ease;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0) !important;
+}
+
+button:hover, [data-testid="baseButton-primary"]:hover, [data-testid="baseButton-secondary"]:hover {
+    background-color: rgba(0, 255, 136, 0.1) !important;
+    color: var(--accent-cyan) !important;
+    border-color: var(--text-secondary) !important;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.5), inset 0 0 8px rgba(0, 255, 136, 0.2) !important;
+    transform: translateY(-2px);
+}
+
+/* ─── Cards and containers ─── */
+[data-testid="column"] > div {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--text-muted);
+    border-radius: 0;
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.05);
+    transition: all 0.3s ease;
+}
+
+[data-testid="column"] > div:hover {
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 25px rgba(0, 255, 136, 0.15), inset 0 0 10px rgba(0, 255, 136, 0.05);
+}
+
+/* ─── Radio buttons and checkboxes ─── */
+[data-testid="stRadio"] label, [data-testid="stCheckbox"] label {
+    color: var(--text-primary) !important;
+    font-family: 'Courier New', monospace !important;
+}
+
+/* ─── Data tables ─── */
+[data-testid="stDataFrame"], table {
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-primary) !important;
+    font-family: 'Courier New', monospace !important;
+    border: 1px solid var(--border-glow) !important;
+}
+
+table thead {
+    background-color: var(--bg-tertiary) !important;
+    border-bottom: 2px solid var(--accent-cyan) !important;
+}
+
+table tbody tr {
+    border-bottom: 1px solid var(--text-muted) !important;
+}
+
+table tbody tr:hover {
+    background-color: rgba(0, 255, 136, 0.05) !important;
+}
+
+table td, table th {
+    color: var(--text-primary) !important;
+    padding: 8px 12px !important;
+}
+
+/* ─── Status and alerts ─── */
+[data-testid="stAlert"] {
+    background-color: var(--bg-tertiary) !important;
+    border-left: 4px solid var(--accent-cyan) !important;
+    color: var(--text-primary) !important;
+    border-radius: 0 !important;
+}
+
+/* ─── Selectbox dropdown ─── */
+[data-testid="stSelectbox"] > div > div {
+    background-color: var(--bg-tertiary) !important;
+    color: var(--text-primary) !important;
+}
+
+/* ─── Tabs ─── */
+[data-testid="stTabs"] [aria-selected="true"] {
+    color: var(--accent-cyan) !important;
+    border-bottom-color: var(--border-glow) !important;
+}
+
+[data-testid="stTabs"] [aria-selected="false"] {
+    color: var(--text-muted) !important;
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border-glow);
+    border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-cyan);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+}
+
+/* ─── Code blocks ─── */
+code, pre {
+    background-color: var(--bg-tertiary) !important;
+    color: var(--accent-cyan) !important;
+    border: 1px solid var(--text-muted) !important;
+    font-family: 'Courier New', monospace !important;
+    border-radius: 0 !important;
+}
+
+/* ─── Metric cards ─── */
+[data-testid="stMetricDelta"] {
+    color: var(--accent-cyan) !important;
+}
+
+/* ─── Expander ─── */
+[data-testid="stExpander"] button {
+    color: var(--text-secondary) !important;
+}
+
+/* ─── Status container ─── */
+[data-testid="stStatus"] {
+    background-color: var(--bg-secondary) !important;
+    border: 1px solid var(--border-glow) !important;
+}
+
+/* ─── Console-like text styling ─── */
+.console-text {
+    font-family: 'Courier New', monospace;
+    color: var(--text-primary);
+    text-shadow: 0 0 8px rgba(0, 255, 136, 0.2);
+    letter-spacing: 0.02em;
+}
+
+/* ─── Glow effects on hover ─── */
+.glow-hover:hover {
+    color: var(--accent-cyan);
+    text-shadow: 0 0 12px rgba(0, 255, 255, 0.5);
+    cursor: pointer;
+}
+
+/* ─── Terminal divider ─── */
+hr {
+    border: none;
+    border-top: 1px solid var(--border-glow);
+    box-shadow: 0 0 8px rgba(0, 255, 136, 0.3);
+    margin: 16px 0;
+}
+
+/* ─── Sidebar sections ─── */
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+    color: var(--text-secondary);
+}
+
+/* ─── Remove rounded corners everywhere for that console feel ─── */
+* {
+    border-radius: 0 !important;
+}
+
+/* ─── Custom disk progress animation ─── */
+.disk-progress {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    margin: 0 8px;
+}
+
+.disk-progress-circle {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--border-glow);
+    position: relative;
+    background: conic-gradient(
+        var(--accent-cyan) var(--progress, 0%),
+        var(--bg-tertiary) var(--progress, 0%)
+    );
+    box-shadow: 0 0 12px rgba(0, 255, 255, 0.4);
+    animation: disk-spin 2s linear infinite;
+}
+
+@keyframes disk-spin {
+    from { --progress: 0%; }
+    to { --progress: 100%; }
+}
+
+.disk-progress-text {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-family: 'Courier New', monospace;
+    margin-left: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* ─── Status container styling ─── */
+[data-testid="stStatus"] {
+    background-color: var(--bg-secondary) !important;
+    border-left: 4px solid var(--border-glow) !important;
+    border-radius: 0 !important;
+}
+
+[data-testid="stStatus"] [data-testid="stMarkdownContainer"] {
+    color: var(--text-secondary) !important;
+}
+
+/* ─── Spinner styling (Streamlit default) ─── */
+.spinner {
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-secondary) !important;
+}
+
+/* ─── Replace spinning icon with disk animation ─── */
+[data-testid="stSpinner"] {
+    color: var(--border-glow) !important;
+}
+
+[data-testid="stSpinner"] > div {
+    border-top-color: var(--border-glow) !important;
+    border-right-color: var(--border-glow) !important;
+    border-bottom-color: transparent !important;
+    border-left-color: transparent !important;
+    box-shadow: inset 0 0 8px rgba(0, 255, 136, 0.2) !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Profile metadata (stored in ct_config alongside existing tool config)
