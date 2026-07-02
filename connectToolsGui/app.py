@@ -884,11 +884,11 @@ def check_profile(profile_name: str) -> tuple:
 
 
 def _status_badge(profile_name: str) -> str:
-    """Return a colour-coded emoji status without blocking on an API call."""
+    """Return a colour-coded text status without blocking on an API call."""
     key = f"validity_{profile_name}"
     if key not in st.session_state:
-        return "⚪"
-    return "🟢" if st.session_state[key][0] else "🔴"
+        return "[?]"
+    return "[✓]" if st.session_state[key][0] else "[✗]"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
