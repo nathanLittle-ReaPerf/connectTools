@@ -106,6 +106,20 @@ html, body {
     border-bottom: 2px solid var(--border-glow);
 }
 
+/* Hide the activity indicator dots/spinner next to Deploy */
+[data-testid="stHeader"] [class*="spinner"],
+[data-testid="stHeader"] [class*="activity"],
+[data-testid="stHeader"] svg[class*="spinner"],
+.stAppRunningStatus {
+    display: none !important;
+    visibility: hidden !important;
+}
+
+/* Alternative - hide any animated elements in header */
+[data-testid="stHeader"] > div > div > div {
+    opacity: 0 !important;
+}
+
 [data-testid="stDecoration"] {
     background-color: var(--bg-secondary) !important;
 }
@@ -886,7 +900,7 @@ def render_sidebar() -> tuple:
             active_meta = {}
         else:
             options      = list(profiles.keys())
-            display_map  = {k: f"{_status_badge(k)}  {v['display_name']}     " for k, v in profiles.items()}
+            display_map  = {k: f"{_status_badge(k)}  {v['display_name']}  ▸" for k, v in profiles.items()}
             last         = get_last_profile()
             default_idx  = options.index(last) if last in options else 0
 
