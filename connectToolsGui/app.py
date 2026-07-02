@@ -584,6 +584,18 @@ hr {
     box-shadow: inset 0 0 8px rgba(0, 255, 136, 0.2) !important;
 }
 
+/* ─── Sidebar radio buttons - compact, no wrap ─── */
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    font-size: 13px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+[data-testid="stSidebar"] [role="radio"] {
+    font-size: 13px !important;
+}
+
 /* ─── Header activity indicator (tab title area) ─── */
 [data-testid="stHeader"] {
     position: relative;
@@ -971,19 +983,6 @@ def render_sidebar() -> tuple:
             list(menu_tooltips.keys()),
             key="nav",
             label_visibility="collapsed",
-            format_func=lambda x: {
-                "Credentials": "[CFG] Credentials",
-                "Contact Search": "[SRC] Contact Search",
-                "Contact Investigator": "[INV] Contact Investigator",
-                "Contact Diff": "[CMP] Contact Diff",
-                "Lambda Errors": "[ERR] Lambda Errors",
-                "Flow Analyze": "[ANL] Flow Analyze",
-                "Flow Check": "[CHK] Flow Check",
-                "Flow Map": "[MAP] Flow Map",
-                "Flow Charts": "[CHT] Flow Charts",
-                "Flow Replay": "[RPL] Flow Replay",
-                "Log Insights": "[LOG] Log Insights",
-            }.get(x, x),
         )
 
         # Show tooltip for currently selected page
@@ -991,7 +990,7 @@ def render_sidebar() -> tuple:
             st.info(menu_tooltips[page], icon="ℹ️")
 
 
-    return active_name, active_meta, page.strip().lstrip("🔑🔎🔍↔️⚡🔬🗺️📊🎬📈 ")
+    return active_name, active_meta, page
 
 
 # ══════════════════════════════════════════════════════════════════════════════
