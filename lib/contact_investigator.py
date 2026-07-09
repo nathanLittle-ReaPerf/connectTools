@@ -308,7 +308,7 @@ def _fetch_lens_voice(connect, instance_id, contact_id):
         kwargs = dict(
             InstanceId=instance_id, ContactId=contact_id,
             OutputType="Raw",
-            SegmentTypes=["TRANSCRIPT", "CATEGORIES", "ISSUES", "SENTIMENT"],
+            SegmentTypes=["TRANSCRIPT", "CATEGORIES", "ISSUES"],
         )
         if token:
             kwargs["NextToken"] = token

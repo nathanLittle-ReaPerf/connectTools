@@ -106,12 +106,17 @@ html, body {
     border-bottom: 2px solid var(--border-glow);
 }
 
-/* Style the activity indicator in header to match spinners */
-[data-testid="stHeader"] [class*="spinner"],
-[data-testid="stHeader"] [class*="activity"],
-[data-testid="stHeader"] svg {
+/* Hide Streamlit toolbar running indicator */
+[data-testid="stHeader"] { display: none !important; }
+
+/* ─── Alert / info / warning boxes ─── */
+[data-testid="stAlert"] {
+    background-color: var(--bg-secondary) !important;
+    border: 1px solid var(--border-glow) !important;
+    color: var(--text-primary) !important;
+}
+[data-testid="stAlert"] svg {
     color: var(--border-glow) !important;
-    stroke: var(--border-glow) !important;
     fill: var(--border-glow) !important;
 }
 
@@ -964,6 +969,9 @@ def render_sidebar() -> tuple:
         st.divider()
 
         # ── Navigation with tooltips ──────────────────────────────────────────
+        if "pending_nav" in st.session_state:
+            st.session_state["nav"] = st.session_state.pop("pending_nav")
+
         menu_tooltips = {
             "Credentials": "Manage AWS profiles. Paste IAM Identity Center credentials and configure instance/region settings.",
             "Contact Search": "Find contacts by date range and filters (channel, queue, agent, attributes). Export to CSV/JSON.",
@@ -987,7 +995,7 @@ def render_sidebar() -> tuple:
 
         # Show tooltip for currently selected page
         if page in menu_tooltips:
-            st.info(menu_tooltips[page], icon="ℹ️")
+            st.info(menu_tooltips[page])
 
 
     return active_name, active_meta, page
@@ -1031,7 +1039,7 @@ def page_credentials():
             st.metric("Unknown", unknown_count, delta=None)
 
         if expired_count > 0:
-            st.warning("⚠️ Some credentials have expired. Refresh them below.", icon="⚠️")
+            st.warning("Some credentials have expired. Refresh them below.", icon="⚠️")
 
     # ── Add / Refresh form ────────────────────────────────────────────────────
     if "paste_key" not in st.session_state:
@@ -1420,13 +1428,19 @@ def page_contact_investigator(active_name: str, active_meta: dict):
     instance_id = active_meta.get("instance_id", "")
     region      = active_meta.get("region", "us-east-1")
 
+    # ── Auto-run when navigated from Contact Search ───────────────────────────
+    autorun_cid = None
+    if st.session_state.get("prefill_autorun") and st.session_state.get("prefill_contact_id"):
+        autorun_cid = st.session_state.pop("prefill_contact_id")
+        st.session_state.pop("prefill_autorun")
+
     # ── Input form ────────────────────────────────────────────────────────────
     with st.form("investigate_form"):
         col1, col2 = st.columns([3, 1])
         with col1:
             contact_id = st.text_input(
                 "Contact ID",
-                value=st.session_state.pop("prefill_contact_id", ""),
+                value=st.session_state.get("prefill_contact_id", ""),
                 placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
                 help="The Amazon Connect contact UUID",
             )
@@ -1465,11 +1479,24 @@ def page_contact_investigator(active_name: str, active_meta: dict):
 
         submitted = st.form_submit_button("Investigate", type="primary")
 
-    if not submitted:
+    if autorun_cid:
+        cid           = autorun_cid
+        iid           = instance_id.strip()
+        do_overview   = True
+        do_timeline   = True
+        do_lambda     = False
+        do_recordings = False
+        do_logs       = True
+        transcript    = False
+        lambda_logs   = False
+        url_expires   = 3600
+        log_group     = get_profile_log_group(active_name, iid)
+    elif not submitted:
         return
-
-    iid = (instance_override or instance_id).strip()
-    cid = contact_id.strip()
+    else:
+        st.session_state.pop("prefill_contact_id", None)
+        iid = (instance_override or instance_id).strip()
+        cid = contact_id.strip()
 
     if not iid:
         st.error("Instance ID is required. Set it on the active profile or enter it above.")
@@ -1689,43 +1716,45 @@ def page_contact_search(active_name: str, active_meta: dict):
         )
         submitted = st.form_submit_button("Search", type="primary")
 
-    if not submitted:
-        return
+    if submitted:
+        if start_date > end_date:
+            st.error("Start date must be on or before end date.")
+            st.session_state.pop("cs_contacts", None)
+        else:
+            criteria: dict = {}
+            if channels:  criteria["Channels"]          = channels
+            if methods:   criteria["InitiationMethods"] = methods
+            if queue_id.strip():
+                criteria["QueueIds"] = [queue_id.strip()]
 
-    if start_date > end_date:
-        st.error("Start date must be on or before end date.")
-        return
+            start_dt = dt.datetime.combine(start_date, dt.time.min,    tzinfo=dt.timezone.utc)
+            end_dt   = dt.datetime.combine(end_date,   dt.time(23, 59, 59), tzinfo=dt.timezone.utc)
+            time_range = {"Type": "INITIATION_TIMESTAMP", "StartTime": start_dt, "EndTime": end_dt}
+            sort       = {"FieldName": "INITIATION_TIMESTAMP", "Order": "DESCENDING"}
 
-    # Build criteria and time range
-    criteria: dict = {}
-    if channels:  criteria["Channels"]          = channels
-    if methods:   criteria["InitiationMethods"] = methods
-    if queue_id.strip():
-        criteria["QueueIds"] = [queue_id.strip()]
+            try:
+                session = boto3.Session(profile_name=active_name)
+                client  = session.client("connect", region_name=region, config=RETRY_CONFIG)
+            except Exception as e:
+                st.error(f"Could not create AWS client: {e}")
+                st.session_state.pop("cs_contacts", None)
+                st.stop()
 
-    start_dt = dt.datetime.combine(start_date, dt.time.min,    tzinfo=dt.timezone.utc)
-    end_dt   = dt.datetime.combine(end_date,   dt.time(23, 59, 59), tzinfo=dt.timezone.utc)
-    time_range = {"Type": "INITIATION_TIMESTAMP", "StartTime": start_dt, "EndTime": end_dt}
-    sort       = {"FieldName": "INITIATION_TIMESTAMP", "Order": "DESCENDING"}
+            with st.spinner("Searching contacts (0.5 TPS limit — may take a moment)…"):
+                try:
+                    contacts = cs.search_contacts(
+                        client, instance_id, time_range, criteria, sort, int(limit)
+                    )
+                    st.session_state["cs_contacts"] = contacts
+                except SystemExit:
+                    st.error("Search failed. Check credentials and `connect:SearchContacts` permission.")
+                    st.session_state.pop("cs_contacts", None)
+                    st.stop()
 
-    try:
-        session = boto3.Session(profile_name=active_name)
-        client  = session.client("connect", region_name=region, config=RETRY_CONFIG)
-    except Exception as e:
-        st.error(f"Could not create AWS client: {e}")
-        return
-
-    with st.spinner("Searching contacts (0.5 TPS limit — may take a moment)…"):
-        try:
-            contacts = cs.search_contacts(
-                client, instance_id, time_range, criteria, sort, int(limit)
-            )
-        except SystemExit:
-            st.error("Search failed. Check credentials and `connect:SearchContacts` permission.")
-            return
-
+    contacts = st.session_state.get("cs_contacts")
     if not contacts:
-        st.info("No contacts found for this time range and filters.")
+        if submitted and not st.session_state.get("cs_contacts"):
+            st.info("No contacts found for this time range and filters.")
         return
 
     # ── Build display table ───────────────────────────────────────────────────
@@ -1768,7 +1797,8 @@ def page_contact_search(active_name: str, active_meta: dict):
         st.info(f"Selected: `{cid}`")
         if st.button("🔍 Investigate →", type="primary"):
             st.session_state["prefill_contact_id"] = cid
-            st.session_state["nav"] = "🔍  Contact Investigator"
+            st.session_state["prefill_autorun"] = True
+            st.session_state["pending_nav"] = "Contact Investigator"
             st.rerun()
     elif len(selected) == 2:
         cid_a = rows[selected[0]]["Contact ID"]
@@ -1778,13 +1808,13 @@ def page_contact_search(active_name: str, active_meta: dict):
         with c1:
             if st.button("🔍 Investigate A →"):
                 st.session_state["prefill_contact_id"] = cid_a
-                st.session_state["nav"] = "🔍  Contact Investigator"
+                st.session_state["pending_nav"] = "Contact Investigator"
                 st.rerun()
         with c2:
             if st.button("↔️ Compare these contacts →", type="primary"):
                 st.session_state["prefill_diff_a"] = cid_a
                 st.session_state["prefill_diff_b"] = cid_b
-                st.session_state["nav"] = "↔️  Contact Diff"
+                st.session_state["pending_nav"] = "Contact Diff"
                 st.rerun()
     elif len(selected) > 2:
         st.caption("Select 1 or 2 contacts.")
@@ -1904,12 +1934,12 @@ def page_contact_diff(active_name: str, active_meta: dict):
     with lc1:
         if st.button(f"🔍 Investigate A ({cid_a[:8]}…)"):
             st.session_state["prefill_contact_id"] = cid_a.strip()
-            st.session_state["nav"] = "🔍  Contact Investigator"
+            st.session_state["pending_nav"] = "Contact Investigator"
             st.rerun()
     with lc2:
         if st.button(f"🔍 Investigate B ({cid_b[:8]}…)"):
             st.session_state["prefill_contact_id"] = cid_b.strip()
-            st.session_state["nav"] = "🔍  Contact Investigator"
+            st.session_state["pending_nav"] = "Contact Investigator"
             st.rerun()
 
 
@@ -1971,7 +2001,7 @@ def _render_error_group(error_type, errs, show_contact_ids, active_name, nav_key
                 cid = rows[sel[0]].get("Contact ID", "")
                 if cid and st.button("🔍 Investigate →", key=f"inv_{nav_key}_{cid[:8]}"):
                     st.session_state["prefill_contact_id"] = cid
-                    st.session_state["nav"] = "🔍  Contact Investigator"
+                    st.session_state["pending_nav"] = "Contact Investigator"
                     st.rerun()
         else:
             st.dataframe(df, use_container_width=True, hide_index=True)
@@ -3124,7 +3154,7 @@ def page_flow_replay(active_name: str, active_meta: dict):
     with lc1:
         if st.button("🔍 Investigate this contact →"):
             st.session_state["prefill_contact_id"] = cid
-            st.session_state["nav"] = "🔍  Contact Investigator"
+            st.session_state["pending_nav"] = "Contact Investigator"
             st.rerun()
     with lc2:
         st.caption(f"Scenario saved → `{scenario_path.name}`")
