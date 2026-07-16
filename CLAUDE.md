@@ -716,3 +716,14 @@ All scripts follow the same conventions:
 - "MUST NOT call `secretsmanager get-secret-value` or `batch-get-secret-value`"
 - MUST NOT hit the Secrets Manager Agent daemon directly.
 - Use `{{resolve:secretsmanager:secret-id:SecretString:json-key}}` with `asm-exec` so secrets resolve at runtime without entering context.
+
+---
+
+## Session Log
+
+### 2026-07-15
+- Added Flow Promote page to the Streamlit GUI (`connectToolsGui/app.py`): select flows or modules from the active instance or upload JSON files, configure a target instance, refresh snapshots on both sides, inspect sub-flow dependencies with per-item checkboxes, and deploy with full ARN remapping
+- Extended flow module support end-to-end: `instance_snapshot.py` now calls `ListContactFlowModules` to include modules in snapshots; `flow_promote.py` gained `export_flow_module()` and `deploy_module_to_prod()`; GUI dispatches to the correct path for modules vs. standard flows
+- Fixed botocore/boto3/urllib3 DEBUG log noise flooding the GUI console — added explicit `WARNING` level overrides at app startup
+- Fixed sidebar CSS regression — removed overly broad rules that were collapsing the Streamlit sidebar and hiding the expand button; reduced to a safe minimal theme
+- Commit: 2b05d9e — "feat: Flow Promote page in GUI + flow module support + logging/sidebar fixes"
