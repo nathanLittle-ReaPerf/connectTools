@@ -30,6 +30,9 @@ logging.basicConfig(
         logging.StreamHandler(sys.stdout),
     ]
 )
+logging.getLogger("botocore").setLevel(logging.WARNING)
+logging.getLogger("boto3").setLevel(logging.WARNING)
+logging.getLogger("urllib3").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 logger.info("═" * 80)
 logger.info("Starting connectTools GUI")
@@ -47,6 +50,9 @@ import log_insights as li
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "toolbox"))
 import flow_check as fc_tool
+import flow_promote as fp
+import instance_snapshot as inst_snap
+import ct_snapshot
 
 RETRY_CONFIG    = Config(retries={"max_attempts": 2, "mode": "standard"})
 AWS_CREDS_FILE  = Path.home() / ".aws" / "credentials"
@@ -68,7 +74,6 @@ st.set_page_config(
 # ── Dark hacker theme CSS injection ───────────────────────────────────────────
 st.markdown("""
 <style>
-/* ─── Base colors ─── */
 :root {
     --bg-primary: #0a0e27;
     --bg-secondary: #1a1f3a;
@@ -77,546 +82,64 @@ st.markdown("""
     --text-secondary: #88ffcc;
     --text-muted: #4a7c59;
     --accent-cyan: #00ffff;
-    --accent-purple: #bb86fc;
-    --accent-red: #ff4444;
     --border-glow: #00ff88;
 }
 
-/* Force dark theme on everything */
-html, body {
-    background-color: #0a0e27 !important;
-    color: #00ff88 !important;
-}
-
-/* ─── Main app background ─── */
-[data-testid="stAppViewContainer"] {
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
+html, body, [data-testid="stAppViewContainer"] {
+    background-color: var(--bg-primary) !important;
+    color: var(--text-primary) !important;
 }
 
 [data-testid="stSidebar"] {
-    background-color: var(--bg-secondary);
-    border-right: 2px solid var(--border-glow);
-    box-shadow: inset -4px 0 12px rgba(0, 255, 136, 0.1);
-}
-
-/* ─── Header/Top section ─── */
-[data-testid="stHeader"] {
     background-color: var(--bg-secondary) !important;
-    border-bottom: 2px solid var(--border-glow);
+    border-right: 2px solid var(--border-glow) !important;
 }
 
-/* Hide Streamlit toolbar running indicator */
-[data-testid="stHeader"] { display: none !important; }
+[data-testid="stToolbar"] { display: none !important; }
 
-/* ─── Alert / info / warning boxes ─── */
-[data-testid="stAlert"] {
-    background-color: var(--bg-secondary) !important;
-    border: 1px solid var(--border-glow) !important;
-    color: var(--text-primary) !important;
-}
-[data-testid="stAlert"] svg {
-    color: var(--border-glow) !important;
-    fill: var(--border-glow) !important;
-}
-
-[data-testid="stDecoration"] {
-    background-color: var(--bg-secondary) !important;
-}
-
-/* ─── Main content area ─── */
-.main {
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
-}
-
-/* ─── Headers ─── */
 h1, h2, h3, h4, h5, h6 {
     color: var(--text-secondary) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
     font-family: 'Courier New', monospace !important;
-    letter-spacing: 0.05em;
 }
 
-h1 {
-    border-bottom: 2px solid var(--border-glow);
-    padding-bottom: 8px;
-    margin-bottom: 16px;
-}
+h1 { border-bottom: 2px solid var(--border-glow); padding-bottom: 8px; }
 
-/* ─── Text and paragraphs ─── */
-p, span, div {
-    color: var(--text-primary);
-}
+[data-testid="stSidebar"] * { color: var(--text-primary) !important; }
 
-/* ─── Input fields ─── */
-input, textarea, [data-testid="stSelectbox"], [data-testid="stNumberInput"] {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-    border: 1px solid var(--border-glow) !important;
-    border-radius: 0 !important;
-    font-family: 'Courier New', monospace !important;
-    box-shadow: inset 0 0 8px rgba(0, 255, 136, 0.1);
-}
-
-input:focus, textarea:focus {
-    border-color: var(--accent-cyan) !important;
-    box-shadow: inset 0 0 12px rgba(0, 255, 255, 0.2), 0 0 8px rgba(0, 255, 255, 0.3) !important;
-}
-
-/* ─── Buttons ─── */
-button, [data-testid="baseButton-primary"], [data-testid="baseButton-secondary"] {
+[data-testid="baseButton-secondary"],
+[data-testid="baseButton-primary"] {
     background-color: var(--bg-tertiary) !important;
     color: var(--text-secondary) !important;
     border: 1px solid var(--accent-cyan) !important;
-    border-radius: 0 !important;
-    font-family: 'Courier New', monospace !important;
-    font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    transition: all 0.2s ease;
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0) !important;
-}
-
-button:hover, [data-testid="baseButton-primary"]:hover, [data-testid="baseButton-secondary"]:hover {
-    background-color: rgba(0, 255, 136, 0.1) !important;
-    color: var(--accent-cyan) !important;
-    border-color: var(--text-secondary) !important;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.5), inset 0 0 8px rgba(0, 255, 136, 0.2) !important;
-    transform: translateY(-2px);
-}
-
-/* ─── Cards and containers ─── */
-[data-testid="column"] > div {
-    background-color: var(--bg-secondary);
-    border: 1px solid var(--text-muted);
-    border-radius: 0;
-    padding: 16px;
-    margin-bottom: 12px;
-    box-shadow: 0 0 20px rgba(0, 255, 136, 0.05);
-    transition: all 0.3s ease;
-}
-
-[data-testid="column"] > div:hover {
-    border-color: var(--accent-cyan);
-    box-shadow: 0 0 25px rgba(0, 255, 136, 0.15), inset 0 0 10px rgba(0, 255, 136, 0.05);
-}
-
-/* ─── Radio buttons and checkboxes ─── */
-[data-testid="stRadio"] label, [data-testid="stCheckbox"] label {
-    color: var(--text-primary) !important;
     font-family: 'Courier New', monospace !important;
 }
 
-/* ─── Data tables ─── */
-[data-testid="stDataFrame"], table {
-    background-color: var(--bg-secondary) !important;
-    color: var(--text-primary) !important;
-    font-family: 'Courier New', monospace !important;
-    border: 1px solid var(--border-glow) !important;
-}
-
-table thead {
-    background-color: var(--bg-tertiary) !important;
-    border-bottom: 2px solid var(--accent-cyan) !important;
-}
-
-table tbody tr {
-    border-bottom: 1px solid var(--text-muted) !important;
-}
-
-table tbody tr:hover {
-    background-color: rgba(0, 255, 136, 0.05) !important;
-}
-
-table td, table th {
-    color: var(--text-primary) !important;
-    padding: 8px 12px !important;
-}
-
-/* ─── Status and alerts ─── */
-[data-testid="stAlert"] {
-    background-color: var(--bg-tertiary) !important;
-    border-left: 4px solid var(--accent-cyan) !important;
-    color: var(--text-primary) !important;
-    border-radius: 0 !important;
-}
-
-/* ─── Selectbox and dropdown styling ─── */
-[data-testid="stSelectbox"] {
-    background-color: transparent !important;
-    border: none !important;
-}
-
-/* Label styling - no background/border */
-[data-testid="stSelectbox"] label {
-    background-color: transparent !important;
-    border: none !important;
-    color: var(--text-secondary) !important;
-    margin-bottom: 8px !important;
-}
-
-/* Only the input box has border */
-[data-testid="stSelectbox"] > div {
-    background-color: transparent !important;
-}
-
-[data-testid="stSelectbox"] > div > div {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-    border: 1px solid var(--border-glow) !important;
-}
-
-/* Hide cursor in selectbox input - aggressive */
-[data-testid="stSelectbox"] input,
-[data-testid="stSelectbox"] input:focus,
-[data-testid="stSelectbox"] input::placeholder {
-    caret-color: transparent !important;
-    cursor: pointer !important;
-    color: var(--text-primary) !important;
-}
-
-[data-testid="stSelectbox"] input {
-    caret: none !important;
-}
-
-/* Hide text selection */
-[data-testid="stSelectbox"] input::selection {
-    background-color: transparent !important;
-    color: var(--text-primary) !important;
-}
-
-/* Even more aggressive - hide any visible cursor */
-[data-testid="stSelectbox"] [role="combobox"] {
-    caret-color: transparent !important;
-    cursor: pointer !important;
-}
-
-[data-testid="stSelectbox"] [role="combobox"]::after {
-    content: none !important;
-}
-
-/* Dropdown menu (open state) - use ul and li */
-[data-testid="stSelectbox"] ul {
-    background-color: var(--bg-tertiary) !important;
-    border: 1px solid var(--border-glow) !important;
-}
-
-[data-testid="stSelectbox"] li {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-}
-
-[data-testid="stSelectbox"] li:hover {
-    background-color: rgba(0, 255, 136, 0.15) !important;
+[data-testid="baseButton-secondary"]:hover,
+[data-testid="baseButton-primary"]:hover {
+    background-color: rgba(0,255,136,0.1) !important;
     color: var(--accent-cyan) !important;
 }
 
-/* Also target role-based selectors */
-[role="listbox"] {
-    background-color: var(--bg-tertiary) !important;
-    border: 1px solid var(--border-glow) !important;
-}
+[data-testid="stTabs"] [aria-selected="true"] { color: var(--accent-cyan) !important; }
+[data-testid="stTabs"] [aria-selected="false"] { color: var(--text-muted) !important; }
 
-[role="option"] {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-}
-
-[role="option"]:hover {
-    background-color: rgba(0, 255, 136, 0.15) !important;
-    color: var(--accent-cyan) !important;
-}
-
-/* Profile dropdown in sidebar - transparent outer, bordered input */
-[data-testid="stSidebar"] [data-testid="stSelectbox"] {
-    background-color: transparent !important;
-    border: none !important;
-}
-
-[data-testid="stSidebar"] [data-testid="stSelectbox"] label {
-    background-color: transparent !important;
-    border: none !important;
-}
-
-[data-testid="stSidebar"] [data-testid="stSelectbox"] > div {
-    background-color: transparent !important;
-}
-
-[data-testid="stSidebar"] [data-testid="stSelectbox"] > div > div {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-    border: 1px solid var(--border-glow) !important;
-}
-
-[data-testid="stSidebar"] [data-testid="stSelectbox"] input {
-    caret-color: transparent !important;
-    cursor: pointer !important;
-}
-
-[data-testid="stSidebar"] ul {
-    background-color: var(--bg-tertiary) !important;
-}
-
-[data-testid="stSidebar"] li {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-}
-
-/* ─── Tabs ─── */
-[data-testid="stTabs"] [aria-selected="true"] {
-    color: var(--accent-cyan) !important;
-    border-bottom-color: var(--border-glow) !important;
-}
-
-[data-testid="stTabs"] [aria-selected="false"] {
-    color: var(--text-muted) !important;
-}
-
-/* ─── Scrollbar ─── */
-::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-}
-
-::-webkit-scrollbar-track {
-    background: var(--bg-secondary);
-}
-
-::-webkit-scrollbar-thumb {
-    background: var(--border-glow);
-    border-radius: 0;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-cyan);
-    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
-}
-
-/* ─── Code blocks ─── */
-code, pre {
-    background-color: var(--bg-tertiary) !important;
-    color: var(--accent-cyan) !important;
-    border: 1px solid var(--text-muted) !important;
-    font-family: 'Courier New', monospace !important;
-    border-radius: 0 !important;
-}
-
-/* ─── Metric cards ─── */
-[data-testid="stMetricDelta"] {
-    color: var(--accent-cyan) !important;
-}
-
-/* ─── Expander ─── */
-[data-testid="stExpander"] {
-    background-color: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    cursor: pointer !important;
-}
-
-[data-testid="stExpander"] button {
-    color: var(--text-secondary) !important;
-    background-color: transparent !important;
-    border: none !important;
-    padding: 0 !important;
-    cursor: pointer !important;
-}
-
-[data-testid="stExpander"] button:hover {
-    background-color: transparent !important;
-    border: none !important;
-    cursor: pointer !important;
-}
-
-/* ─── Status container ─── */
-[data-testid="stStatus"] {
-    background-color: var(--bg-secondary) !important;
-    border: 1px solid var(--border-glow) !important;
-}
-
-/* ─── Console-like text styling ─── */
-.console-text {
-    font-family: 'Courier New', monospace;
-    color: var(--text-primary);
-    text-shadow: 0 0 8px rgba(0, 255, 136, 0.2);
-    letter-spacing: 0.02em;
-}
-
-/* ─── Glow effects on hover ─── */
-.glow-hover:hover {
-    color: var(--accent-cyan);
-    text-shadow: 0 0 12px rgba(0, 255, 255, 0.5);
-    cursor: pointer;
-}
-
-/* ─── Terminal divider ─── */
 hr {
     border: none;
     border-top: 1px solid var(--border-glow);
-    box-shadow: 0 0 8px rgba(0, 255, 136, 0.3);
     margin: 16px 0;
 }
 
-/* ─── Sidebar sections ─── */
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
-    color: var(--text-secondary);
-}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-secondary); }
+::-webkit-scrollbar-thumb { background: var(--border-glow); }
 
-/* ─── Sidebar collapse button - no box, just arrow ─── */
-[data-testid="stSidebar"] button {
-    background: none !important;
-    border: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    cursor: pointer !important;
-    font-family: 'Courier New', monospace !important;
-    font-size: 20px !important;
-    font-weight: bold !important;
-    color: var(--text-secondary) !important;
-    line-height: 1 !important;
-    height: auto !important;
-    width: auto !important;
-    min-width: 0 !important;
-    display: inline-block !important;
-    box-shadow: none !important;
-}
-
-/* Hide all SVG icons inside button */
-[data-testid="stSidebar"] button svg,
-[data-testid="stSidebar"] button svg * {
-    visibility: hidden !important;
-    width: 0 !important;
-    height: 0 !important;
-    display: none !important;
-}
-
-/* Hide text inside button */
-[data-testid="stSidebar"] button span {
-    display: none !important;
-}
-
-/* Add clean arrow text */
-[data-testid="stSidebar"] button::before {
-    content: "<<<" !important;
-    color: var(--text-secondary) !important;
-    font-family: 'Courier New', monospace !important;
-    font-size: 20px !important;
-    font-weight: bold !important;
-    letter-spacing: -3px !important;
-}
-
-[data-testid="stSidebar"] button:hover::before {
-    color: var(--accent-cyan) !important;
-    text-shadow: 0 0 10px rgba(0, 255, 255, 0.6) !important;
-}
-
-/* Top toolbar button area */
-[data-testid="stHeader"] button {
-    background-color: var(--bg-secondary) !important;
-    border-color: var(--border-glow) !important;
-    color: var(--text-secondary) !important;
-}
-
-/* ─── Slightly rounded corners for softer look ─── */
-* {
-    border-radius: 4px !important;
-}
-
-/* ─── Custom disk progress animation ─── */
-.disk-progress {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    margin: 0 8px;
-}
-
-.disk-progress-circle {
-    width: 24px;
-    height: 24px;
-    border: 2px solid var(--border-glow);
-    position: relative;
-    background: conic-gradient(
-        var(--accent-cyan) var(--progress, 0%),
-        var(--bg-tertiary) var(--progress, 0%)
-    );
-    box-shadow: 0 0 12px rgba(0, 255, 255, 0.4);
-    animation: disk-spin 2s linear infinite;
-}
-
-@keyframes disk-spin {
-    from { --progress: 0%; }
-    to { --progress: 100%; }
-}
-
-.disk-progress-text {
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-family: 'Courier New', monospace;
-    margin-left: 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-/* ─── Status container styling ─── */
-[data-testid="stStatus"] {
-    background-color: var(--bg-secondary) !important;
-    border-left: 4px solid var(--border-glow) !important;
-    border-radius: 0 !important;
-}
-
-[data-testid="stStatus"] [data-testid="stMarkdownContainer"] {
-    color: var(--text-secondary) !important;
-}
-
-/* ─── Spinner styling (Streamlit default) ─── */
-.spinner {
-    background-color: var(--bg-secondary) !important;
-    color: var(--text-secondary) !important;
-}
-
-/* ─── Replace spinning icon with disk animation ─── */
-[data-testid="stSpinner"] {
-    color: var(--border-glow) !important;
-}
-
-[data-testid="stSpinner"] > div {
-    border-top-color: var(--border-glow) !important;
-    border-right-color: var(--border-glow) !important;
-    border-bottom-color: transparent !important;
-    border-left-color: transparent !important;
-    box-shadow: inset 0 0 8px rgba(0, 255, 136, 0.2) !important;
-}
-
-/* ─── Sidebar radio buttons - compact, no wrap ─── */
-[data-testid="stSidebar"] [role="radiogroup"] label {
-    font-size: 13px !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-}
-
-[data-testid="stSidebar"] [role="radio"] {
-    font-size: 13px !important;
-}
-
-/* ─── Header activity indicator (tab title area) ─── */
-[data-testid="stHeader"] {
-    position: relative;
-}
-
-/* Progress bar styling for actual progress tracking */
-[data-testid="stProgress"] {
+code, pre {
     background-color: var(--bg-tertiary) !important;
+    color: var(--accent-cyan) !important;
+    font-family: 'Courier New', monospace !important;
 }
 
 [data-testid="stProgress"] > div > div {
-    background-color: var(--border-glow) !important;
-    box-shadow: 0 0 10px rgba(0, 255, 136, 0.5) !important;
-}
-
-[data-testid="stProgress"] > div > div > div {
     background-color: var(--border-glow) !important;
 }
 </style>
@@ -980,6 +503,7 @@ def render_sidebar() -> tuple:
             "Lambda Errors": "Analyze Lambda failures across a time window. Group by error type, see affected contact IDs.",
             "Flow Analyze": "Scan flows for errors (broken refs, dead ends) and best-practice suggestions (UX, reliability, structure).",
             "Flow Check": "Compare flows across regions/accounts. Quick hash comparison, detailed diffs, or full inventory with CSV/JSON export.",
+            "Flow Promote": "Push contact flows from the active profile into a target instance. Upload a saved JSON or pull directly from this instance. Remaps all ARNs by name-matching and detects sub-flow dependencies.",
             "Flow Map": "Build or refresh a local cache of all flows in the instance. Generates an HTML attribute reference, scenario template, and JSON map.",
             "Flow Charts": "Convert cached flows to HTML and PDF diagrams. Select flows and download as ZIP.",
             "Flow Replay": "Reconstruct and visualize a contact's flow path from CloudWatch logs. Interactive diagram with full-screen + PDF export.",
@@ -2279,6 +1803,518 @@ def page_flow_analyze(active_name: str, active_meta: dict):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# Page: Flow Promote
+# ══════════════════════════════════════════════════════════════════════════════
+
+def _fp_load_source_flows(active_name: str, instance_id: str, region: str) -> list[dict] | None:
+    """Fetch all flow and module summaries from the source instance."""
+    try:
+        sess   = boto3.Session(profile_name=active_name)
+        client = sess.client("connect", region_name=region, config=RETRY_CONFIG)
+        flows   = fp._list_flows(client, instance_id)
+        for f in flows:
+            f["_item_type"] = "flow"
+        modules = _fp_list_modules(client, instance_id)
+        for m in modules:
+            m["_item_type"] = "module"
+        return flows + modules
+    except Exception as e:
+        st.error(f"Could not load flows from source instance: {e}")
+        return None
+
+
+def _fp_list_modules(client, instance_id: str) -> list[dict]:
+    items, token = [], None
+    while True:
+        kwargs: dict = dict(InstanceId=instance_id, MaxResults=100)
+        if token:
+            kwargs["NextToken"] = token
+        resp  = client.list_contact_flow_modules(**kwargs)
+        items.extend(resp.get("ContactFlowModulesSummaryList", []))
+        token = resp.get("NextToken")
+        if not token:
+            break
+    # Normalise to the same shape _list_flows returns
+    for m in items:
+        m.setdefault("ContactFlowType", "MODULE")
+    return items
+
+
+def _fp_refresh_snapshot(profile_name: str, instance_id: str, region: str, label: str) -> dict | None:
+    """Refresh and return an instance snapshot, displaying progress."""
+    try:
+        sess   = boto3.Session(profile_name=profile_name)
+        client = sess.client("connect", region_name=region, config=RETRY_CONFIG)
+        with st.spinner(f"Refreshing {label} snapshot ({instance_id[:8]}…)…"):
+            snap = inst_snap.fetch_snapshot(client, instance_id)
+        ct_snapshot.save(instance_id, snap)
+        return snap
+    except Exception as e:
+        st.error(f"Snapshot refresh failed for {label}: {e}")
+        return None
+
+
+def _fp_export_flow_content(profile_name: str, instance_id: str, region: str,
+                            name: str, is_module: bool = False) -> dict | None:
+    """Export a single flow or module data dict from the source instance."""
+    try:
+        sess   = boto3.Session(profile_name=profile_name)
+        client = sess.client("connect", region_name=region, config=RETRY_CONFIG)
+        if is_module:
+            return fp.export_flow_module(client, instance_id, name)
+        return fp.export_flow(client, instance_id, name)
+    except Exception as e:
+        st.error(f"Could not export '{name}': {e}")
+        return None
+
+
+def _fp_discover_deps(
+    flow_data: dict,
+    src_snap: dict,
+    tgt_snap: dict,
+) -> tuple[list[dict], list[dict]]:
+    """
+    Walk one level of sub-flow dependencies.
+    Returns (in_target, not_in_target) — each item is
+    {"name": str, "in_src": bool, "arn": str}
+    """
+    dep_arns = fp.find_dep_flow_arns(flow_data["content_str"])
+    in_tgt, not_in_tgt = [], []
+    src_flows = src_snap.get("flows", {})
+    tgt_flows = tgt_snap.get("flows", {})
+
+    tgt_names_lower = {
+        item.get("name", "").lower()
+        for item in tgt_flows.values()
+    }
+
+    seen_arns: set[str] = set()
+    for arn in sorted(dep_arns):
+        if arn in seen_arns:
+            continue
+        seen_arns.add(arn)
+        src_item = src_flows.get(fp.arn_id(arn), {})
+        dep_name = src_item.get("name") or f"[unknown:{fp.arn_id(arn)[:8]}]"
+        in_src   = bool(src_item)
+        entry    = {"name": dep_name, "arn": arn, "in_src": in_src}
+        if dep_name.lower() in tgt_names_lower:
+            in_tgt.append(entry)
+        else:
+            not_in_tgt.append(entry)
+
+    return in_tgt, not_in_tgt
+
+
+def page_flow_promote(active_name: str, active_meta: dict):
+    st.header("Flow Promote")
+    st.caption(
+        "Push contact flows into a target instance. "
+        "Snapshots are refreshed on both sides before deployment so ARN remapping uses current data."
+    )
+
+    if not active_name:
+        st.warning("Select or add a profile in the sidebar first.")
+        return
+
+    src_instance_id = active_meta.get("instance_id", "")
+    src_region      = active_meta.get("region", "us-east-1")
+
+    if not src_instance_id:
+        st.warning("No instance ID on the active profile. Edit it in Credentials.")
+        return
+
+    # ── Step 1 — Select flows ─────────────────────────────────────────────────
+    st.subheader("1 · Select flows")
+
+    source_mode = st.radio(
+        "Flow source",
+        ["Pull from this instance", "Upload JSON file(s)"],
+        horizontal=True,
+        key="fp_source_mode",
+    )
+
+    selected_flows: list[dict] = []  # [{name, type, content_str, description, from_file}]
+
+    if source_mode == "Upload JSON file(s)":
+        uploaded_files = st.file_uploader(
+            "Flow JSON files (from export_flow.py or DescribeContactFlow)",
+            type=["json"],
+            accept_multiple_files=True,
+            key="fp_uploads",
+        )
+        for uf in (uploaded_files or []):
+            try:
+                data = json.load(uf)
+                if "content" in data and "Actions" in (data.get("content") or {}):
+                    meta = data.get("metadata") or {}
+                    selected_flows.append({
+                        "name":        meta.get("name") or uf.name.replace(".json", ""),
+                        "type":        meta.get("type") or "CONTACT_FLOW",
+                        "description": meta.get("description") or "",
+                        "content_str": json.dumps(data["content"]),
+                        "from_file":   True,
+                    })
+                elif "Actions" in data:
+                    selected_flows.append({
+                        "name":        uf.name.replace(".json", ""),
+                        "type":        "CONTACT_FLOW",
+                        "description": "",
+                        "content_str": json.dumps(data),
+                        "from_file":   True,
+                    })
+                else:
+                    st.warning(f"'{uf.name}' doesn't look like a contact flow — skipping.")
+            except Exception as e:
+                st.error(f"Could not parse '{uf.name}': {e}")
+
+        if not selected_flows and uploaded_files:
+            st.info("No valid flow files loaded yet.")
+
+    else:
+        # Pull from instance
+        if st.button("Load flow list", key="fp_load_flows"):
+            flows = _fp_load_source_flows(active_name, src_instance_id, src_region)
+            if flows is not None:
+                st.session_state["fp_flow_list"]    = sorted(flows, key=lambda f: f["Name"].lower())
+                st.session_state["fp_flow_profile"] = active_name
+
+        if active_name != st.session_state.get("fp_flow_profile"):
+            st.session_state.pop("fp_flow_list", None)
+
+        flow_list = st.session_state.get("fp_flow_list", [])
+        if not flow_list:
+            st.info("Click **Load flow list** to browse flows on the active instance.")
+        else:
+            flow_type_filter = st.selectbox(
+                "Filter by type",
+                ["All types"] + sorted({f.get("ContactFlowType", "") for f in flow_list}),
+                key="fp_ftype",
+            )
+            filtered = flow_list if flow_type_filter == "All types" else [
+                f for f in flow_list if f.get("ContactFlowType") == flow_type_filter
+            ]
+            flow_names = [f["Name"] for f in filtered]
+            chosen_names = st.multiselect(
+                "Flows / modules to promote",
+                options=flow_names,
+                key="fp_chosen_names",
+                help="Select one or more flows or modules",
+            )
+            # Store lightweight stubs — content fetched later
+            name_to_item = {f["Name"]: f for f in filtered}
+            selected_flows = [
+                {
+                    "name":        n,
+                    "type":        name_to_item[n].get("ContactFlowType", ""),
+                    "description": "",
+                    "content_str": None,
+                    "from_file":   False,
+                    "is_module":   name_to_item[n].get("_item_type") == "module",
+                }
+                for n in chosen_names
+            ]
+
+    if not selected_flows:
+        return
+
+    st.caption(f"{len(selected_flows)} flow(s) selected: " +
+               ", ".join(f"**{f['name']}**" for f in selected_flows))
+
+    st.divider()
+
+    # ── Step 2 — Target instance ──────────────────────────────────────────────
+    st.subheader("2 · Target instance")
+    st.caption("Enter credentials for the instance you want to push flows *into*.")
+
+    tc1, tc2, tc3 = st.columns(3)
+    with tc1:
+        tgt_profile = st.text_input(
+            "AWS profile name",
+            key="fp_tgt_profile",
+            placeholder="e.g. 123456789012_PowerAdmin",
+            help="Must exist in ~/.aws/credentials",
+        )
+    with tc2:
+        tgt_instance_id = st.text_input(
+            "Connect instance ID",
+            key="fp_tgt_instance_id",
+            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+        )
+    with tc3:
+        tgt_region = st.text_input(
+            "Region",
+            key="fp_tgt_region",
+            value=src_region,
+        )
+
+    with st.expander("Options"):
+        oc1, oc2 = st.columns(2)
+        with oc1:
+            do_publish = st.checkbox(
+                "Publish after deploy",
+                value=False,
+                key="fp_publish",
+                help="Publishes each flow immediately. Leave unchecked to keep as draft.",
+            )
+        with oc2:
+            skip_unresolved = st.checkbox(
+                "Deploy even with unresolved ARNs",
+                value=False,
+                key="fp_skip_unresolved",
+                help="Deploys the flow with a warning when some ARNs can't be remapped.",
+            )
+        dry_run = st.checkbox(
+            "Dry run (show plan only — no changes made)",
+            value=False,
+            key="fp_dry_run",
+        )
+
+    if not tgt_profile.strip() or not tgt_instance_id.strip() or not tgt_region.strip():
+        st.info("Fill in the target instance details above.")
+        return
+
+    if tgt_instance_id.strip() == src_instance_id:
+        st.error("Source and target instance IDs are the same. Choose a different target.")
+        return
+
+    st.divider()
+
+    # ── Step 3 — Analyse + dependency check ───────────────────────────────────
+    st.subheader("3 · Dependency check")
+
+    analyse_key = (
+        active_name, src_instance_id,
+        tgt_profile.strip(), tgt_instance_id.strip(),
+        tuple(sorted(f["name"] for f in selected_flows)),
+    )
+    if st.button("Refresh snapshots & analyse dependencies", key="fp_analyse", type="primary"):
+        st.session_state.pop("fp_analysis", None)
+        st.session_state["fp_analyse_key"] = analyse_key
+
+        src_snap = _fp_refresh_snapshot(active_name,      src_instance_id,       src_region,         "source")
+        tgt_snap = _fp_refresh_snapshot(tgt_profile.strip(), tgt_instance_id.strip(), tgt_region.strip(), "target")
+
+        if src_snap is None or tgt_snap is None:
+            return
+
+        # Fetch content for instance-sourced flows/modules
+        flows_with_content = []
+        for f in selected_flows:
+            if f["content_str"] is None:
+                with st.spinner(f"Exporting '{f['name']}'…"):
+                    exported = _fp_export_flow_content(
+                        active_name, src_instance_id, src_region,
+                        f["name"], is_module=f.get("is_module", False),
+                    )
+                if exported is None:
+                    st.error(f"Could not export '{f['name']}' — skipping.")
+                    continue
+                flows_with_content.append(exported)
+            else:
+                flows_with_content.append(f)
+
+        # Discover dependencies for each flow
+        analysis = []
+        for flow in flows_with_content:
+            in_tgt, not_in_tgt = _fp_discover_deps(flow, src_snap, tgt_snap)
+            tgt_flows    = tgt_snap.get("flows", {})
+            tgt_names_lc = {item.get("name", "").lower() for item in tgt_flows.values()}
+            analysis.append({
+                "flow":       flow,
+                "deps_in_tgt":    in_tgt,
+                "deps_not_in_tgt": not_in_tgt,
+                "action":     "UPDATE" if flow["name"].lower() in tgt_names_lc else "CREATE",
+            })
+
+        st.session_state["fp_analysis"]  = analysis
+        st.session_state["fp_src_snap"]  = src_snap
+        st.session_state["fp_tgt_snap"]  = tgt_snap
+        st.session_state["fp_analyse_key_done"] = analyse_key
+        st.rerun()
+
+    analysis = st.session_state.get("fp_analysis")
+    if not analysis:
+        st.info("Click **Refresh snapshots & analyse dependencies** to continue.")
+        return
+
+    if st.session_state.get("fp_analyse_key_done") != analyse_key:
+        st.warning("Flow selection or target changed since last analysis — re-run the analysis step.")
+
+    # ── Dep check UI ──────────────────────────────────────────────────────────
+    dep_choices: dict[str, bool] = {}  # dep_name → include
+
+    for item in analysis:
+        flow = item["flow"]
+        action_badge = "UPDATE" if item["action"] == "UPDATE" else "CREATE"
+        with st.expander(
+            f"**{flow['name']}**  ·  {action_badge}  ·  "
+            f"{len(item['deps_in_tgt'])+len(item['deps_not_in_tgt'])} sub-flow dep(s)",
+            expanded=bool(item["deps_not_in_tgt"]),
+        ):
+            if not item["deps_in_tgt"] and not item["deps_not_in_tgt"]:
+                st.caption("No sub-flow dependencies detected.")
+            else:
+                if item["deps_in_tgt"]:
+                    st.markdown("**Already in target** — may be outdated:")
+                    for dep in item["deps_in_tgt"]:
+                        key = f"fp_dep_{flow['name']}_{dep['name']}_intgt"
+                        dep_choices[dep["name"]] = st.checkbox(
+                            f"Also promote updated version of  **{dep['name']}**",
+                            value=False,
+                            key=key,
+                        )
+                if item["deps_not_in_tgt"]:
+                    st.markdown("**Not in target** — must deploy or accept broken reference:")
+                    for dep in item["deps_not_in_tgt"]:
+                        key = f"fp_dep_{flow['name']}_{dep['name']}_notin"
+                        dep_choices[dep["name"]] = st.checkbox(
+                            f"Deploy  **{dep['name']}**  to target",
+                            value=dep["in_src"],
+                            key=key,
+                            help="Unchecked = this dependency will be missing in the target and may cause runtime errors.",
+                        )
+
+    st.divider()
+
+    # ── Step 4 — Deploy ───────────────────────────────────────────────────────
+    st.subheader("4 · Deploy")
+
+    all_flows_to_deploy = {item["flow"]["name"]: item["flow"] for item in analysis}
+
+    # Add checked deps that aren't already in the primary list
+    extra_dep_names = [name for name, include in dep_choices.items()
+                       if include and name not in all_flows_to_deploy]
+
+    src_snap = st.session_state.get("fp_src_snap", {})
+    tgt_snap = st.session_state.get("fp_tgt_snap", {})
+
+    if extra_dep_names:
+        st.caption(f"Will also deploy {len(extra_dep_names)} dependency flow(s): " +
+                   ", ".join(f"**{n}**" for n in extra_dep_names))
+
+    deploy_btn_label = "▶ Deploy (dry run)" if dry_run else "▶ Deploy"
+    if not st.button(deploy_btn_label, type="primary", key="fp_deploy_btn"):
+        return
+
+    # Fetch content for any dep flows/modules not yet loaded
+    for dep_name_str in extra_dep_names:
+        if dep_name_str not in all_flows_to_deploy:
+            # Check whether the dep is a module in the source snapshot
+            src_snap_now = st.session_state.get("fp_src_snap", {})
+            is_mod = any(
+                item.get("name", "").lower() == dep_name_str.lower()
+                for item in src_snap_now.get("flow_modules", {}).values()
+            )
+            with st.spinner(f"Exporting dep '{dep_name_str}'…"):
+                exported = _fp_export_flow_content(
+                    active_name, src_instance_id, src_region, dep_name_str,
+                    is_module=is_mod,
+                )
+            if exported is None:
+                st.error(f"Could not export dependency '{dep_name_str}' — aborting.")
+                return
+            all_flows_to_deploy[dep_name_str] = exported
+
+    deploy_order = fp.topo_sort(all_flows_to_deploy, src_snap)
+
+    # Build target client
+    try:
+        tgt_sess    = boto3.Session(profile_name=tgt_profile.strip())
+        tgt_connect = tgt_sess.client("connect", region_name=tgt_region.strip(), config=RETRY_CONFIG)
+        tgt_account = tgt_sess.client("sts", region_name=tgt_region.strip(), config=RETRY_CONFIG).get_caller_identity()["Account"]
+    except Exception as e:
+        st.error(f"Could not connect to target instance: {e}")
+        return
+
+    results = []
+
+    for flow_name_str in deploy_order:
+        flow      = all_flows_to_deploy[flow_name_str]
+        is_module = flow.get("is_module") or flow.get("type") == "MODULE"
+        st.markdown(f"**{flow_name_str}**" + ("  *(module)*" if is_module else ""))
+
+        remap, unresolved = fp.build_remap(
+            flow["content_str"],
+            src_snap, tgt_snap,
+            src_instance_id, tgt_instance_id.strip(),
+            tgt_account, tgt_region.strip(),
+        )
+
+        if unresolved:
+            for u in unresolved:
+                lbl = u.get("name") or u["arn"][:60]
+                st.warning(f"Unresolved {u['type']}: {lbl} — {u['reason']}")
+            if not skip_unresolved:
+                st.error(f"Skipping '{flow_name_str}' — unresolved ARNs. Enable 'Deploy even with unresolved ARNs' to force.")
+                results.append({"name": flow_name_str, "status": "SKIPPED", "reason": "unresolved ARNs"})
+                continue
+
+        remapped = fp.apply_remap(flow["content_str"], remap)
+
+        try:
+            json.loads(remapped)
+        except json.JSONDecodeError as e:
+            st.error(f"Remapped content is not valid JSON for '{flow_name_str}': {e}")
+            results.append({"name": flow_name_str, "status": "FAILED", "reason": f"invalid JSON: {e}"})
+            continue
+
+        try:
+            if is_module:
+                deploy_result = fp.deploy_module_to_prod(
+                    tgt_connect, tgt_instance_id.strip(),
+                    flow["name"], flow.get("description", ""),
+                    remapped, dry_run,
+                )
+            else:
+                deploy_result = fp.deploy_to_prod(
+                    tgt_connect, tgt_instance_id.strip(),
+                    flow["name"], flow["type"], flow.get("description", ""),
+                    remapped, do_publish, backup_dir=None, dry_run=dry_run,
+                )
+        except Exception as e:
+            st.error(f"Deploy failed for '{flow_name_str}': {e}")
+            results.append({"name": flow_name_str, "status": "FAILED", "reason": str(e)})
+            continue
+
+        action   = deploy_result["action"]
+        prod_arn = deploy_result["arn"] or ""
+        icon     = "✓" if action not in ("SKIPPED", "FAILED") else "✗"
+        if is_module:
+            pub_note = " (dry run)" if dry_run else ""
+        else:
+            pub_note = " (published)" if do_publish and not dry_run else " (draft)" if not dry_run else " (dry run)"
+        st.success(f"{icon} {action}{pub_note}  `{prod_arn}`")
+
+        # Register newly deployed ARN in tgt_snap so subsequent flows can remap to it
+        if prod_arn and prod_arn != "(new)":
+            item_id  = deploy_result.get("id") or fp.arn_id(prod_arn)
+            snap_key = "flow_modules" if is_module else "flows"
+            tgt_snap.setdefault(snap_key, {})[item_id] = {
+                "id": item_id, "arn": prod_arn, "name": flow["name"], "type": flow["type"],
+            }
+
+        results.append({"name": flow_name_str, "status": action, "arn": prod_arn})
+
+    # ── Summary ───────────────────────────────────────────────────────────────
+    st.divider()
+    deployed = [r for r in results if r["status"] not in ("SKIPPED", "FAILED")]
+    failed   = [r for r in results if r["status"] in ("SKIPPED", "FAILED")]
+
+    if deployed:
+        st.success(f"{len(deployed)} item(s) deployed successfully.")
+    if failed:
+        st.error(f"{len(failed)} item(s) skipped or failed: " +
+                 ", ".join(r["name"] for r in failed))
+    if not do_publish and not dry_run and any(
+        not all_flows_to_deploy[r["name"]].get("is_module") for r in deployed
+        if r["name"] in all_flows_to_deploy
+    ):
+        st.info("Flows are in DRAFT state. Publish them in the Connect console or re-run with 'Publish after deploy' enabled.")
+    if dry_run and results:
+        st.info("Dry run — no changes were made to the target instance.")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # Page: Flow Check
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -3426,6 +3462,8 @@ def main():
         page_flow_analyze(active_name, active_meta)
     elif "Flow Check" in page:
         page_flow_check()
+    elif "Flow Promote" in page:
+        page_flow_promote(active_name, active_meta)
     elif "Flow Map" in page:
         page_flow_map(active_name, active_meta)
     elif "Flow Charts" in page:

@@ -44,6 +44,7 @@ _ARN_RE = re.compile(
 # Connect ARN path segment → (snapshot key, kind label)
 _CONNECT_PATH: dict[str, tuple[str, str]] = {
     "/contact-flow/":        ("flows",              "flow"),
+    "/flow-module/":         ("flow_modules",       "flow_module"),
     "/queue/":               ("queues",             "queue"),
     "/operating-hours/":     ("hours_of_operation", "hours_of_operation"),
     "/prompt/":              ("prompts",            "prompt"),
@@ -137,6 +138,96 @@ def export_flow(connect, instance_id: str, name: str) -> dict | None:
         "description": cf.get("Description", ""),
         "content_str": cf.get("Content", ""),
     }
+
+
+# ── Flow module export / deploy ───────────────────────────────────────────────
+
+def export_flow_module(connect, instance_id: str, name: str) -> dict | None:
+    """Export a flow module from Connect by exact name. Returns data dict or None."""
+    items, token = [], None
+    while True:
+        kwargs: dict = dict(InstanceId=instance_id, MaxResults=100)
+        if token:
+            kwargs["NextToken"] = token
+        resp  = connect.list_contact_flow_modules(**kwargs)
+        items.extend(resp.get("ContactFlowModulesSummaryList", []))
+        token = resp.get("NextToken")
+        if not token:
+            break
+    matches = [m for m in items if m["Name"].lower() == name.lower()
+               and m.get("State") == "ACTIVE"]
+    if not matches:
+        return None
+    summary = matches[0]
+    try:
+        mod = connect.describe_contact_flow_module(
+            InstanceId=instance_id, ContactFlowModuleId=summary["Id"]
+        )["ContactFlowModule"]
+    except ClientError as e:
+        print(f"  {RED}Error describing module '{name}': {e.response['Error']['Message']}{RESET}",
+              file=sys.stderr)
+        return None
+    return {
+        "name":        mod["Name"],
+        "type":        "MODULE",
+        "arn":         mod.get("Arn", summary.get("Arn", "")),
+        "id":          mod.get("Id", summary["Id"]),
+        "description": mod.get("Description", ""),
+        "content_str": mod.get("Content", ""),
+        "is_module":   True,
+    }
+
+
+def _find_prod_module(connect, instance_id: str, name: str) -> dict | None:
+    items, token = [], None
+    while True:
+        kwargs: dict = dict(InstanceId=instance_id, MaxResults=100)
+        if token:
+            kwargs["NextToken"] = token
+        resp  = connect.list_contact_flow_modules(**kwargs)
+        items.extend(resp.get("ContactFlowModulesSummaryList", []))
+        token = resp.get("NextToken")
+        if not token:
+            break
+    matches = [m for m in items if m["Name"].lower() == name.lower()]
+    return matches[0] if matches else None
+
+
+def deploy_module_to_prod(
+    connect,
+    instance_id: str,
+    name: str,
+    description: str,
+    content_str: str,
+    dry_run: bool,
+) -> dict:
+    existing = _find_prod_module(connect, instance_id, name)
+    result: dict = {"action": None, "arn": None, "id": None}
+
+    if dry_run:
+        result["action"] = "UPDATE" if existing else "CREATE"
+        result["arn"]    = existing["Arn"] if existing else "(new)"
+        return result
+
+    if existing:
+        connect.update_contact_flow_module_content(
+            InstanceId=instance_id,
+            ContactFlowModuleId=existing["Id"],
+            Content=content_str,
+        )
+        result.update({"action": "UPDATED", "arn": existing["Arn"], "id": existing["Id"]})
+    else:
+        resp = connect.create_contact_flow_module(
+            InstanceId=instance_id,
+            Name=name,
+            Description=description or "",
+            Content=content_str,
+        )
+        mod_id = resp.get("Id", "")
+        mod_arn = resp.get("Arn", "")
+        result.update({"action": "CREATED", "arn": mod_arn, "id": mod_id})
+
+    return result
 
 
 # ── Dependency analysis ───────────────────────────────────────────────────────

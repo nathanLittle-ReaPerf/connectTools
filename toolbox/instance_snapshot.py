@@ -28,6 +28,7 @@ RETRY_CONFIG = Config(retries={"max_attempts": 5, "mode": "adaptive"})
 RESOURCE_LABELS = {
     "queues":             "Queues",
     "flows":              "Contact flows",
+    "flow_modules":       "Flow modules",
     "routing_profiles":   "Routing profiles",
     "hours_of_operation": "Hours of operation",
     "prompts":            "Prompts",
@@ -206,6 +207,21 @@ def fetch_phone_numbers(client, instance_id) -> dict:
     }
 
 
+def fetch_flow_modules(client, instance_id) -> dict:
+    items = _paginate(client, "list_contact_flow_modules", "ContactFlowModulesSummaryList",
+                      InstanceId=instance_id, MaxResults=100)
+    return {
+        i["Id"]: {
+            "id":     i["Id"],
+            "arn":    i.get("Arn", ""),
+            "name":   i.get("Name", ""),
+            "status": i.get("Status", ""),
+            "state":  i.get("State", ""),
+        }
+        for i in items
+    }
+
+
 def fetch_users(client, instance_id) -> dict:
     items = _paginate(client, "list_users", "UserSummaryList",
                       InstanceId=instance_id, MaxResults=100)
@@ -223,6 +239,7 @@ def fetch_users(client, instance_id) -> dict:
 FETCHERS = [
     ("queues",             fetch_queues),
     ("flows",              fetch_flows),
+    ("flow_modules",       fetch_flow_modules),
     ("routing_profiles",   fetch_routing_profiles),
     ("hours_of_operation", fetch_hours),
     ("prompts",            fetch_prompts),
