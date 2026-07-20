@@ -726,7 +726,7 @@ All scripts follow the same conventions:
 - Updated `toolbox/flow_promote.py` `build_remap()`: new `arn_overrides` parameter (user-supplied mappings win unconditionally); Lambda ARNs now check the cache first, fall back to region/account swap, then write the result back; Lex ARNs check cache first and resolve cleanly on hit; added `_lambda_name()` helper
 - Updated Flow Promote page in `connectToolsGui/app.py` (Step 4): pre-scan pass calls `build_remap` before the deploy button renders to collect all unresolved ARNs; shows a `st.text_input` per unresolved ARN pre-filled from cache; STS `get_caller_identity` cached in session state to avoid repeated API calls; after a successful non-dry-run deploy, all user-supplied overrides are written to cache via `ct_config.set_arn_entry`
 - Net effect: Lambda and Lex ARNs only need to be entered once per dev→prod pair; all subsequent promotes reuse cached values automatically
-- Commit: (see below) — "feat: ARN cache for Flow Promote — persist and reuse lambda/lex ARN mappings"
+- Commit: c0035db — "feat: ARN cache for Flow Promote - persist and reuse lambda/lex ARN mappings"
 
 ### 2026-07-15
 - Added Flow Promote page to the Streamlit GUI (`connectToolsGui/app.py`): select flows or modules from the active instance or upload JSON files, configure a target instance, refresh snapshots on both sides, inspect sub-flow dependencies with per-item checkboxes, and deploy with full ARN remapping
