@@ -25,6 +25,7 @@ from botocore.exceptions import ClientError
 
 sys.path.insert(0, str(Path(__file__).parent))
 import ct_snapshot
+import ct_config
 
 RETRY_CONFIG = Config(retries={"max_attempts": 5, "mode": "adaptive"})
 
@@ -243,6 +244,11 @@ def dep_name(dep_arn: str, dev_snap: dict) -> str:
 
 # ── ARN remapping ─────────────────────────────────────────────────────────────
 
+def _lambda_name(arn: str) -> str:
+    """Extract the function name from a Lambda ARN (last segment)."""
+    return arn.rstrip("/").split(":")[-1]
+
+
 def build_remap(
     content_str: str,
     dev_snap: dict,
@@ -251,17 +257,28 @@ def build_remap(
     prod_instance_id: str,
     prod_account: str,
     prod_region: str,
+    arn_overrides: dict[str, str] | None = None,
 ) -> tuple[dict[str, str], list[dict]]:
     """
     Returns (remap_table, unresolved_list).
       remap_table  — {dev_arn: prod_arn}  for every resolvable ARN
-      unresolved   — [{arn, type, name?, reason}] for anything that couldn't be mapped
+      unresolved   — [{arn, type, name?, reason, cached_arn?}]
+
+    arn_overrides — {dev_arn: user_supplied_prod_arn} from GUI/CLI; applied
+                    before any lookup so users can fix unresolvable ARNs.
+    The ARN cache in ct_config is consulted for lambda/lex ARNs that can't be
+    resolved automatically.  Resolved lambda ARNs are written back to the cache.
     """
     remap: dict[str, str] = {}
     unresolved: list[dict] = []
+    overrides = arn_overrides or {}
 
     for arn in extract_arns(content_str):
         if arn in remap:
+            continue
+        # User-supplied override wins unconditionally
+        if arn in overrides:
+            remap[arn] = overrides[arn]
             continue
         kind = classify_arn(arn)
         if kind is None:
@@ -286,11 +303,22 @@ def build_remap(
                                    "reason": f'"{name}" not found in Prod snapshot'})
 
         elif kind == "lambda":
-            remap[arn] = remap_lambda_arn(arn, prod_account, prod_region)
+            fn_name   = _lambda_name(arn)
+            cached    = ct_config.get_arn_entry(prod_instance_id, "lambda", fn_name)
+            prod_arn  = cached or remap_lambda_arn(arn, prod_account, prod_region)
+            remap[arn] = prod_arn
+            # Persist the resolved mapping so future promotes skip the lookup
+            ct_config.set_arn_entry(prod_instance_id, "lambda", fn_name, prod_arn)
 
         elif kind == "lex":
-            unresolved.append({"arn": arn, "type": "lex",
-                               "reason": "Lex bot ARNs require manual mapping"})
+            fn_name = _lambda_name(arn)
+            cached  = ct_config.get_arn_entry(prod_instance_id, "lex", fn_name)
+            if cached:
+                remap[arn] = cached
+            else:
+                unresolved.append({"arn": arn, "type": "lex", "name": fn_name,
+                                   "reason": "Lex bot ARNs require manual mapping",
+                                   "cached_arn": None})
 
     return remap, unresolved
 

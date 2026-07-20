@@ -50,6 +50,27 @@ def set_log_group(data: dict, instance_id: str, log_group: str) -> None:
     save(data)
 
 
+# ── ARN cache ─────────────────────────────────────────────────────────────────
+# Stored under config["arn_cache"][instance_id][kind][name] = arn
+# kind is "lambda" or "lex".
+
+def get_arn_entry(instance_id: str, kind: str, name: str) -> str | None:
+    """Return a cached ARN for (instance_id, kind, name), or None."""
+    return load().get("arn_cache", {}).get(instance_id, {}).get(kind, {}).get(name)
+
+
+def set_arn_entry(instance_id: str, kind: str, name: str, arn: str) -> None:
+    """Persist an ARN mapping for (instance_id, kind, name)."""
+    data = load()
+    data.setdefault("arn_cache", {}).setdefault(instance_id, {}).setdefault(kind, {})[name] = arn
+    save(data)
+
+
+def get_arn_map(instance_id: str) -> dict:
+    """Return the full {kind: {name: arn}} cache for an instance."""
+    return load().get("arn_cache", {}).get(instance_id, {})
+
+
 def load() -> dict:
     if CONFIG_FILE.exists():
         try:

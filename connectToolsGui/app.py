@@ -2192,6 +2192,59 @@ def page_flow_promote(active_name: str, active_meta: dict):
         st.caption(f"Will also deploy {len(extra_dep_names)} dependency flow(s): " +
                    ", ".join(f"**{n}**" for n in extra_dep_names))
 
+    # ── Pre-scan: collect unresolved ARNs from all flows and show editable inputs
+    # This section renders every time (before the deploy button) so Streamlit can
+    # read user-entered values when the button is eventually clicked.
+    _pre_snap = tgt_snap
+    _pre_unresolved: dict[str, dict] = {}
+
+    # We need tgt_account for build_remap; derive it lazily from a cheap STS call.
+    # Cache in session state so we don't call STS on every render.
+    _sts_key = f"fp_tgt_account_{tgt_instance_id.strip()}"
+    if _sts_key not in st.session_state and tgt_profile.strip():
+        try:
+            _tmp_sess = boto3.Session(profile_name=tgt_profile.strip())
+            st.session_state[_sts_key] = (
+                _tmp_sess.client("sts", region_name=tgt_region.strip(), config=RETRY_CONFIG)
+                .get_caller_identity()["Account"]
+            )
+        except Exception:
+            st.session_state[_sts_key] = ""
+
+    _pre_account = st.session_state.get(_sts_key, "")
+
+    if _pre_account:
+        # Only scan flows that already have content (skip stubs — will be fetched on deploy)
+        for _flow in all_flows_to_deploy.values():
+            if not _flow.get("content_str"):
+                continue
+            _, _unres = fp.build_remap(
+                _flow["content_str"], src_snap, _pre_snap,
+                src_instance_id, tgt_instance_id.strip(),
+                _pre_account, tgt_region.strip(),
+            )
+            for _u in _unres:
+                if _u["arn"] not in _pre_unresolved:
+                    _pre_unresolved[_u["arn"]] = _u
+
+    arn_overrides: dict[str, str] = {}
+    if _pre_unresolved:
+        st.markdown("**Unresolved ARNs** — enter target values to fix before deploying:")
+        st.caption("Saved automatically; future promotes between these instances will use them.")
+        for _dev_arn, _u in _pre_unresolved.items():
+            _label  = _u.get("name") or _dev_arn[:60]
+            _cached = ctcfg.get_arn_entry(tgt_instance_id.strip(), _u["type"], _label)
+            _user_arn = st.text_input(
+                f"{_u['type'].upper()} · {_label}",
+                value=_cached or "",
+                key=f"fp_arn_override_{_dev_arn}",
+                placeholder="arn:aws:…",
+                help=_u["reason"],
+            )
+            if _user_arn.strip():
+                arn_overrides[_dev_arn] = _user_arn.strip()
+        st.divider()
+
     deploy_btn_label = "▶ Deploy (dry run)" if dry_run else "▶ Deploy"
     if not st.button(deploy_btn_label, type="primary", key="fp_deploy_btn"):
         return
@@ -2199,7 +2252,6 @@ def page_flow_promote(active_name: str, active_meta: dict):
     # Fetch content for any dep flows/modules not yet loaded
     for dep_name_str in extra_dep_names:
         if dep_name_str not in all_flows_to_deploy:
-            # Check whether the dep is a module in the source snapshot
             src_snap_now = st.session_state.get("fp_src_snap", {})
             is_mod = any(
                 item.get("name", "").lower() == dep_name_str.lower()
@@ -2238,6 +2290,7 @@ def page_flow_promote(active_name: str, active_meta: dict):
             src_snap, tgt_snap,
             src_instance_id, tgt_instance_id.strip(),
             tgt_account, tgt_region.strip(),
+            arn_overrides=arn_overrides,
         )
 
         if unresolved:
@@ -2294,6 +2347,14 @@ def page_flow_promote(active_name: str, active_meta: dict):
             }
 
         results.append({"name": flow_name_str, "status": action, "arn": prod_arn})
+
+    # Persist user-supplied ARN overrides to the cache
+    if not dry_run:
+        for _dev_arn, _prod_arn_val in arn_overrides.items():
+            _u    = _pre_unresolved.get(_dev_arn, {})
+            _kind = _u.get("type", "lambda")
+            _name = _u.get("name") or _dev_arn[:60]
+            ctcfg.set_arn_entry(tgt_instance_id.strip(), _kind, _name, _prod_arn_val)
 
     # ── Summary ───────────────────────────────────────────────────────────────
     st.divider()

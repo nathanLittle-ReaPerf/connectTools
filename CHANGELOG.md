@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-07-20
+- **ARN cache for Flow Promote** — `lib/ct_config.py` gains `get_arn_entry` / `set_arn_entry` / `get_arn_map`; cached mappings stored under `~/.connecttools/config.json` keyed by `arn_cache[instance_id][kind][name]` (`kind` = `"lambda"` or `"lex"`).
+- **flow_promote.py** — `build_remap()` accepts `arn_overrides` dict (user-supplied mappings win unconditionally); Lambda ARNs resolved via cache-first → region/account swap → write-back; Lex ARNs resolve cleanly on cache hit, otherwise surface as unresolved with `name` field populated; new `_lambda_name()` helper.
+- **GUI Flow Promote page** — pre-scan pass before deploy button collects all unresolved ARNs; `st.text_input` per ARN pre-filled from cache; STS `get_caller_identity` cached in session state; successful non-dry-run deploys persist all user entries to cache automatically.
+
 ## 2026-06-19
 - **flow_check.py** — Multi-region/account flow comparison tool. Three modes: quick hash comparison (fastest), detailed block diffs, full flow inventory. Verify parity across dev/staging/prod or multiple AWS accounts.
 - **Flow Replay UI** — Display which log group default is active (Profile vs Instance). Add full-screen toggle for flow diagram (900px with scrolling for easier examination).
