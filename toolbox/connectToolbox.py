@@ -1540,11 +1540,11 @@ def _check_dependencies():
                 "pip install 'textual>=0.80.0,<6.3.0' --user",
             ))
 
-    # ct_config.py — must live alongside connectToolbox.py
-    if not (SCRIPT_DIR / "ct_config.py").exists():
+    # ct_config.py — lives in lib/ (added to sys.path at startup)
+    if not (SCRIPT_DIR.parent / "lib" / "ct_config.py").exists() and not (SCRIPT_DIR / "ct_config.py").exists():
         errors.append((
-            "ct_config.py not found in script directory",
-            f"Ensure all scripts are in the same folder: {SCRIPT_DIR}",
+            "ct_config.py not found",
+            f"Expected at {SCRIPT_DIR.parent / 'lib' / 'ct_config.py'}",
         ))
 
     # AWS credentials — warning only; user may supply --profile per tool
