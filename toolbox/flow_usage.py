@@ -239,12 +239,11 @@ def build_query(by_mode: str) -> str:
             "| sort count desc\n"
             "| limit 1000"
         )
-    else:  # invocations — dedup per (ContactId, ContactFlowId) then count
+    else:  # invocations — unique (ContactId, ContactFlowId) pairs per flow name
         return (
             "fields ContactFlowName, ContactId, ContactFlowId\n"
-            "| filter ispresent(ContactId) and ispresent(ContactFlowName)\n"
-            "| dedup ContactId, ContactFlowId\n"
-            "| stats count(*) as count by ContactFlowName\n"
+            "| filter ispresent(ContactId) and ispresent(ContactFlowName) and ispresent(ContactFlowId)\n"
+            "| stats count_distinct(concat(ContactId, ContactFlowId)) as count by ContactFlowName\n"
             "| sort count desc\n"
             "| limit 1000"
         )
